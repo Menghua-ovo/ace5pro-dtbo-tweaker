@@ -1,0 +1,17 @@
+# 构建产物
+build/
+dist/
+app_prep/
+*.idsig
+
+# 签名私钥（绝不外传）
+keystore.jks
+*.jks
+*.keystore
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
