@@ -98,7 +98,7 @@ hash 不必匹配 —— AVB 的 hash 由原厂私钥签名保护，改不了，
 powershell -File build.ps1
 ```
 
-产物在 `dist/menghua-ovo-ace5pro-dtbo-tweaker-v1.0.0.apk`。
+产物在 `dist/menghua-ovo-ace5pro-dtbo-tweaker-v1.0.1.apk`。
 
 ---
 

@@ -107,7 +107,7 @@ if (-not (Test-Path $KS)) {
 }
 
 Step 'apksigner'
-$outApk = Join-Path $DIST 'menghua-ovo-ace5pro-dtbo-tweaker-v1.0.0.apk'
+$outApk = Join-Path $DIST 'menghua-ovo-ace5pro-dtbo-tweaker-v1.0.1.apk'
 if (Test-Path $outApk) { Remove-Item $outApk -Force }
 & "$BT\apksigner.bat" sign `
     --ks $KS --ks-pass "pass:$KS_PW" --key-pass "pass:$KS_PW" `

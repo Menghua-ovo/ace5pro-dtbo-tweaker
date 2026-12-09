@@ -95,6 +95,35 @@ public final class DtboTool {
         return n;
     }
 
+    /**
+     * 先按完整路径找；路径不匹配（例如 fragment 编号因系统版本变化而偏移）时，
+     * 退回「按末级节点名全树搜索」。
+     *
+     * <p>实测 fragment 编号会随系统大版本漂移：
+     * ColorOS 15 是 pps@85 / ufcs@81 / cpa@81 / svc@80，
+     * ColorOS 16 与 17 是 79 / 75 / 75 / 74。
+     * 写死路径会让 ColorOS 15 上的充电改动静默失效。
+     *
+     * <p>搜索时跳过 {@code __local_fixups__}（DTC 生成的符号修正表，内含同名条目，
+     * 不排除会被误判成"不唯一"）。只有全树唯一命中才采用，否则返回 null 由调用方安全跳过。
+     */
+    public static Node nodeAtOrSearch(Node root, String path) {
+        Node n = nodeAt(root, path);
+        if (n != null) return n;
+        String[] seg = path.split("/");
+        String target = seg[seg.length - 1];
+        java.util.List<Node> hits = new ArrayList<>();
+        collectByName(root, target, hits);
+        return hits.size() == 1 ? hits.get(0) : null;
+    }
+
+    /** 按节点名全树搜索，跳过 __local_fixups__ 符号表 */
+    private static void collectByName(Node nd, String target, java.util.List<Node> out) {
+        if ("__local_fixups__".equals(nd.name)) return;
+        if (target.equals(nd.name)) { out.add(nd); return; }
+        for (Node c : nd.children) collectByName(c, target, out);
+    }
+
     // ---------------------------------------------------------------- DTBO / FDT 解析
 
     public static final class Entry {
@@ -344,7 +373,7 @@ public final class DtboTool {
 
         // ---- 协议表：PPS 声明功率 33W → 55W；可选重排顺序 ----
         if (opt.pps5A) {
-            Node cpa = nodeAt(root, CPA_PATH);
+            Node cpa = nodeAtOrSearch(root, CPA_PATH);
             Prop pl = cpa == null ? null : cpa.prop("oplus,protocol_list");
             if (pl != null && pl.data.length >= 8) {
                 int[] v = u32s(pl.data);
@@ -369,7 +398,7 @@ public final class DtboTool {
         }
 
         // ---- PPS 节点上限 ----
-        Node pps = nodeAt(root, PPS_PATH);
+        Node pps = nodeAtOrSearch(root, PPS_PATH);
         if (pps != null && opt.pps5A) {
             if (setScalar(pps, "oplus,curr_max_ma", 5000)) n++;
             if (setScalar(pps, "oplus,pps_strategy_normal_current", 5000)) n++;
@@ -421,7 +450,7 @@ public final class DtboTool {
         }
 
         // ---- UFCS 上限 + 第三方阶梯 ----
-        Node ufcs = nodeAt(root, UFCS_PATH);
+        Node ufcs = nodeAtOrSearch(root, UFCS_PATH);
         if (ufcs != null && opt.ufcs7A) {
             if (setScalar(ufcs, "oplus,ufcs_ibat_over_third", 7500)) n++;
             if (!keep) {
@@ -454,7 +483,7 @@ public final class DtboTool {
 
         // ---- SVC（SuperVOOC）阶梯：激进档自动提速；custom+svcOn 时用自定义值覆盖 ----
         if (!keep && "aggressive".equals(opt.preset)) {
-            Node svc = nodeAt(root, SVC_PATH);
+            Node svc = nodeAtOrSearch(root, SVC_PATH);
             if (svc != null) {
                 for (String[] r : SVC_ROWS) {
                     Node nd = svc.child(r[0]);
@@ -472,7 +501,7 @@ public final class DtboTool {
 
         // ---- SVC 自定义（覆盖上面的预设）----
         if (opt.svcOn) {
-            Node svc = nodeAt(root, SVC_PATH);
+            Node svc = nodeAtOrSearch(root, SVC_PATH);
             if (svc != null) {
                 String[][] map = {
                         {"strategy_soc_50_to_75", String.valueOf(opt.svcA)},
@@ -506,7 +535,7 @@ public final class DtboTool {
         n += shiftProp(pps, "oplus,pps_charge_strategy_temp", 1, dd);
         Node tbl = pps == null ? null : pps.child("pps_charge_third_strategy");
         if (tbl != null) n += shiftProp(tbl, "oplus,temp_range", 5, dd);
-        Node svc = nodeAt(root, SVC_PATH);
+        Node svc = nodeAtOrSearch(root, SVC_PATH);
         if (svc != null) n += shiftProp(svc, "oplus,temp_range", 5, dd);
         return n;
     }
