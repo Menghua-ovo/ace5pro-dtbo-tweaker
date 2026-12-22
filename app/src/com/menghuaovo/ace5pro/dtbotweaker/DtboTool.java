@@ -100,12 +100,12 @@ public final class DtboTool {
      * 退回「按末级节点名全树搜索」。
      *
      * <p>实测 fragment 编号会随系统大版本漂移：
-     * ColorOS 15 是 pps@85 / ufcs@81 / cpa@81 / svc@80，
-     * ColorOS 16 与 17 是 79 / 75 / 75 / 74。
-     * 写死路径会让 ColorOS 15 上的充电改动静默失效。
+     * COS15 是 pps@85/ufcs@81/cpa@81/svc@80，COS16 和 COS17 是 79/75/75/74。
+     * 写死路径会让 COS15 静默失效。
      *
-     * <p>搜索时跳过 {@code __local_fixups__}（DTC 生成的符号修正表，内含同名条目，
-     * 不排除会被误判成"不唯一"）。只有全树唯一命中才采用，否则返回 null 由调用方安全跳过。
+     * <p>搜索时会跳过 {@code __local_fixups__}（DTC 生成的符号修正表，
+     * 里面会有同名条目，不排除会被误判成"不唯一"）。
+     * 只有全树唯一命中才采用，否则返回 null 由调用方安全跳过。
      */
     public static Node nodeAtOrSearch(Node root, String path) {
         Node n = nodeAt(root, path);
@@ -128,10 +128,13 @@ public final class DtboTool {
 
     public static final class Entry {
         public int size, off, id, rev;
+        /** 原始 entsz 字节条目头（含 custom[0..3]），重建时只覆写 size/off */
+        public byte[] raw;
     }
 
     public static final class Table {
         public int total, entsz, count;
+        public int headerSize, entriesOff, pageSize, version;
         public Entry[] entries;
     }
 
@@ -140,19 +143,32 @@ public final class DtboTool {
     }
 
     public static Table parseTable(byte[] b) {
+        if (b == null || b.length < 32) throw new RuntimeException("DTBO 镜像过小");
         Table t = new Table();
         t.total = rd32(b, 4);
         t.entsz = rd32(b, 12);
         if (t.entsz <= 0) t.entsz = 32;
+        if (t.entsz < 16) throw new RuntimeException("dt_table_entry 过小: " + t.entsz);
         t.count = rd32(b, 16);
+        if (t.count < 0) throw new RuntimeException("dt_table_entry 数量非法: " + t.count);
+        t.headerSize = rd32(b, 8);
+        if (t.headerSize <= 0) t.headerSize = 32;
+        t.entriesOff = rd32(b, 20);
+        if (t.entriesOff < 32) t.entriesOff = 32;
+        long tableEnd = (long) t.entriesOff + (long) t.count * t.entsz;
+        if (tableEnd > b.length) throw new RuntimeException("dt_table_entry 表越界");
+        t.pageSize = rd32(b, 24);
+        t.version = rd32(b, 28);
         t.entries = new Entry[t.count];
         for (int i = 0; i < t.count; i++) {
-            int o = 32 + i * t.entsz;
+            int o = t.entriesOff + i * t.entsz;
             Entry e = new Entry();
             e.size = rd32(b, o);
             e.off = rd32(b, o + 4);
             e.id = rd32(b, o + 8);
             e.rev = rd32(b, o + 12);
+            e.raw = new byte[t.entsz];
+            System.arraycopy(b, o, e.raw, 0, t.entsz);
             t.entries[i] = e;
         }
         return t;
@@ -224,15 +240,6 @@ public final class DtboTool {
         return b;
     }
 
-    // ---------------------------------------------------------------- 补丁记录
-
-    public static final class Patch {
-        public int off;
-        public byte[] oldB, newB;
-        public String desc;
-        Patch(int o, byte[] a, byte[] b, String d) { off = o; oldB = a; newB = b; desc = d; }
-    }
-
     public static final class Options {
         /** 策略档位：conservative / standard / aggressive / custom / keep */
         public String preset = "aggressive";
@@ -251,7 +258,6 @@ public final class DtboTool {
         public boolean dtb0 = true, dtb1 = true;
         /** 协议优先顺序，如 "4,1,2,3"；null 表示不动 */
         public String protocolOrder = null;
-        public boolean reorderProtocol = false;
     }
 
     // ---------------------------------------------------------------- 充电策略（树操作版）
@@ -281,6 +287,17 @@ public final class DtboTool {
         for (int i = 0; i < seq.size() - 1; i++) rows.add(P(knee, seq.get(i), false));
         rows.add(P(termV, seq.get(seq.size() - 1), true));
         return rows;
+    }
+
+    /** 去重并按严格递减排列（自定义 PPS 阶梯用） */
+    private static int[] uniqueDesc(int[] vals) {
+        java.util.TreeSet<Integer> set =
+                new java.util.TreeSet<>(java.util.Collections.reverseOrder());
+        for (int v : vals) set.add(v);
+        int[] out = new int[set.size()];
+        int i = 0;
+        for (Integer v : set) out[i++] = v;
+        return out;
     }
 
     // 三档预设的 PPS 阶梯（按 SOC 段给不同起手）
@@ -367,13 +384,29 @@ public final class DtboTool {
      * @return 改动条数
      */
     public static int applyCharge(Node root, Options opt, List<String> log) {
+        // Java 侧最终强校验与钳位（前端传入值不可信）
+        int ppsA = clamp(opt.ppsA, 1000, 5000);
+        int ppsB = clamp(opt.ppsB, 1000, 5000);
+        int ppsC = clamp(opt.ppsC, 1000, 5000);
+        int ppsD = clamp(opt.ppsD, 1000, 5000);
+        int knee = clamp(opt.knee, 4200, 4520);
+        int term = clamp(opt.term, 4400, 4550);
+        if (knee > term) knee = term;
+        int tempOffset = clamp(opt.tempOffset, -4, 4);
+        int svcA = clamp(opt.svcA, 5, 91);
+        int svcB = clamp(opt.svcB, 5, 91);
+        int svcC = clamp(opt.svcC, 5, 91);
+        int[] proto = parseProtocolOrder(opt.protocolOrder);
+        if (opt.protocolOrder != null && proto == null)
+            throw new IllegalArgumentException("协议顺序必须为 1,2,3,4 的合法全排列");
+
         int n = 0;
         boolean keep = "keep".equals(opt.preset);
         boolean custom = "custom".equals(opt.preset);
 
         // ---- 协议表：PPS 声明功率 33W → 55W；可选重排顺序 ----
+        Node cpa = nodeAtOrSearch(root, CPA_PATH);
         if (opt.pps5A) {
-            Node cpa = nodeAtOrSearch(root, CPA_PATH);
             Prop pl = cpa == null ? null : cpa.prop("oplus,protocol_list");
             if (pl != null && pl.data.length >= 8) {
                 int[] v = u32s(pl.data);
@@ -381,20 +414,12 @@ public final class DtboTool {
                     if (v[i] == 2 && v[i + 1] != 55) { v[i + 1] = 55; n++; }
                 setU32(cpa, "oplus,protocol_list", v);
             }
-            if (cpa != null && opt.protocolOrder != null) {
-                String[] parts = opt.protocolOrder.split(",");
-                List<Integer> ord = new ArrayList<>();
-                for (String s : parts) {
-                    try { ord.add(Integer.parseInt(s.trim())); } catch (Exception ignored) {}
-                }
-                if (ord.size() == 4) {
-                    int[] a = new int[4];
-                    for (int i = 0; i < 4; i++) a[i] = ord.get(i);
-                    setU32(cpa, "oplus,default_protocol_list", a);
-                    n++;
-                    if (log != null) log.add("协议顺序 " + a[0] + "-" + a[1] + "-" + a[2] + "-" + a[3]);
-                }
-            }
+        }
+        // 协议顺序独立于 pps5A 开关，允许单独调整
+        if (cpa != null && proto != null) {
+            setU32(cpa, "oplus,default_protocol_list", proto);
+            n++;
+            if (log != null) log.add("协议顺序 " + proto[0] + "-" + proto[1] + "-" + proto[2] + "-" + proto[3]);
         }
 
         // ---- PPS 节点上限 ----
@@ -422,13 +447,14 @@ public final class DtboTool {
                     if (nd == null) continue;
                     List<int[]> rows;
                     if (custom) {
-                        int[] cur = {opt.ppsA, opt.ppsB, opt.ppsC, opt.ppsD};
+                        int[] cur = {ppsA, ppsB, ppsC, ppsD};
                         int start = (si <= 2) ? cur[0] : (si == 3 ? cur[1] : (si == 4 ? cur[2] : cur[3]));
-                        rows = rowSet(opt.knee, new int[]{start, Math.max(1500, start - 1000),
-                                Math.max(1500, start - 2000), 1500}, opt.term,
+                        int[] ladder = uniqueDesc(new int[]{start, Math.max(1500, start - 1000),
+                                Math.max(1500, start - 2000), 1500});
+                        rows = rowSet(knee, ladder, term,
                                 Math.max(1000, start / 3));
                     } else {
-                        rows = presetRows(opt.preset, si, opt.knee, opt.term);
+                        rows = presetRows(opt.preset, si, knee, term);
                     }
                     for (String tp : TEMP_PROPS) {
                         Prop pr = nd.prop(tp);
@@ -438,7 +464,7 @@ public final class DtboTool {
                             use = new ArrayList<>();
                             for (int[] r : rows) {
                                 int[] c2 = r.clone();
-                                c2[1] = (c2[3] == 1) ? 4475 : Math.min(c2[1], 4465);
+                                c2[1] = (c2[3] == 1) ? Math.min(c2[1], 4475) : Math.min(c2[1], 4465);
                                 use.add(c2);
                             }
                         }
@@ -469,7 +495,7 @@ public final class DtboTool {
                                 use = new ArrayList<>();
                                 for (int[] r : rows) {
                                     int[] c2 = r.clone();
-                                    c2[1] = (c2[3] == 1) ? 4475 : Math.min(c2[1], 4465);
+                                    c2[1] = (c2[3] == 1) ? Math.min(c2[1], 4475) : Math.min(c2[1], 4465);
                                     use.add(c2);
                                 }
                             }
@@ -504,9 +530,9 @@ public final class DtboTool {
             Node svc = nodeAtOrSearch(root, SVC_PATH);
             if (svc != null) {
                 String[][] map = {
-                        {"strategy_soc_50_to_75", String.valueOf(opt.svcA)},
-                        {"strategy_soc_75_to_85", String.valueOf(opt.svcB)},
-                        {"strategy_soc_85_to_90", String.valueOf(opt.svcC)},
+                        {"strategy_soc_50_to_75", String.valueOf(svcA)},
+                        {"strategy_soc_75_to_85", String.valueOf(svcB)},
+                        {"strategy_soc_85_to_90", String.valueOf(svcC)},
                 };
                 for (String[] m : map) {
                     Node nd = svc.child(m[0]);
@@ -523,10 +549,30 @@ public final class DtboTool {
         }
 
         // ---- 温控门槛偏移 ----
-        if (opt.tempOffset != 0 && !keep) {
-            n += shiftTemp(root, pps, opt.tempOffset);
+        if (tempOffset != 0 && !keep) {
+            n += shiftTemp(root, pps, tempOffset);
         }
         return n;
+    }
+
+    private static int clamp(int v, int min, int max) {
+        return v < min ? min : (v > max ? max : v);
+    }
+
+    private static int[] parseProtocolOrder(String s) {
+        if (s == null) return null;
+        String[] parts = s.split(",");
+        if (parts.length != 4) return null;
+        int[] a = new int[4];
+        boolean[] seen = new boolean[5];
+        for (int i = 0; i < 4; i++) {
+            int v;
+            try { v = Integer.parseInt(parts[i].trim()); } catch (Exception e) { return null; }
+            if (v < 1 || v > 4 || seen[v]) return null;
+            seen[v] = true;
+            a[i] = v;
+        }
+        return a;
     }
 
     private static int shiftTemp(Node root, Node pps, int offset) {
@@ -569,32 +615,6 @@ public final class DtboTool {
         return packU32(a);
     }
 
-    public static List<String> applyPatches(byte[] img, List<Patch> ps) {
-        List<String> bad = new ArrayList<>();
-        for (Patch p : ps) {
-            boolean ok = true;
-            for (int i = 0; i < p.oldB.length; i++) {
-                if (img[p.off + i] != p.oldB[i]) { ok = false; break; }
-            }
-            if (!ok) { bad.add(p.desc); continue; }
-            System.arraycopy(p.newB, 0, img, p.off, p.newB.length);
-        }
-        return bad;
-    }
-
-    /** 只校验，不写 */
-    public static int verifyPatches(byte[] img, List<Patch> ps) {
-        int n = 0;
-        for (Patch p : ps) {
-            boolean ok = true;
-            for (int i = 0; i < p.oldB.length; i++) {
-                if (img[p.off + i] != p.oldB[i]) { ok = false; break; }
-            }
-            if (ok) n++;
-        }
-        return n;
-    }
-
     // ---------------------------------------------------------------- vbmeta 重摆位
 
     public static final class AvbInfo {
@@ -603,18 +623,43 @@ public final class DtboTool {
         public String oldMagic;
     }
 
+    private static boolean isAvb0(byte[] b, int o) {
+        return b != null && o >= 0 && o + 4 <= b.length
+                && b[o] == 'A' && b[o + 1] == 'V' && b[o + 2] == 'B' && b[o + 3] == '0';
+    }
+
+    private static boolean hasAvbFooter(byte[] b, int foot) {
+        return b != null && foot >= 0 && foot + 4 <= b.length
+                && b[foot] == 'A' && b[foot + 1] == 'V'
+                && b[foot + 2] == 'B' && b[foot + 3] == 'f';
+    }
+
     public static AvbInfo inspectAvb(byte[] img) {
+        if (img == null || img.length < 64)
+            throw new RuntimeException("镜像过小，缺少 AVB footer");
+        int foot = img.length - 64;
+        if (!hasAvbFooter(img, foot))
+            throw new RuntimeException("AVB footer magic 不符 @" + foot);
         AvbInfo i = new AvbInfo();
         i.total  = rd32(img, 4);
-        int foot = img.length - 64;
-        i.vbsz   = (int) rd64(img, foot + 28);
-        i.oldOff = (int) rd64(img, foot + 20);
+        if (i.total <= 0 || i.total > foot)
+            throw new RuntimeException("DTBO total 非法: " + i.total);
+        long vbsz = rd64(img, foot + 28);
+        long oldOff = rd64(img, foot + 20);
+        if (vbsz < 4 || vbsz > Integer.MAX_VALUE)
+            throw new RuntimeException("vbmeta_size 非法: " + vbsz);
+        if (oldOff < 0 || oldOff > foot || vbsz > foot - oldOff)
+            throw new RuntimeException("vbmeta 偏移/大小越界: off=" + oldOff + " size=" + vbsz);
+        i.vbsz = (int) vbsz;
+        i.oldOff = (int) oldOff;
         i.newOff = alignUp(i.total, PAGE);
+        if ((long) i.newOff + i.vbsz > foot)
+            throw new RuntimeException("vbmeta 重摆位空间不足：需要到 "
+                    + ((long) i.newOff + i.vbsz) + "，footer 在 " + foot);
         i.oldMagic = String.format("%02X%02X%02X%02X",
                 img[i.oldOff] & 0xFF, img[i.oldOff + 1] & 0xFF,
                 img[i.oldOff + 2] & 0xFF, img[i.oldOff + 3] & 0xFF);
-        i.oldValid = (img[i.oldOff] == 'A' && img[i.oldOff + 1] == 'V'
-                && img[i.oldOff + 2] == 'B' && img[i.oldOff + 3] == '0');
+        i.oldValid = isAvb0(img, i.oldOff);
         i.moved = (i.newOff != i.oldOff);
         return i;
     }
@@ -624,26 +669,38 @@ public final class DtboTool {
      * srcVbMeta：当前镜像里 vbmeta 已被 DTBO 数据覆盖时，用来提供的同机型原版 vbmeta。
      */
     public static void fixAvb(byte[] img, byte[] srcVbMeta) {
-        int total = rd32(img, 4);
+        if (img == null || img.length < 64)
+            throw new RuntimeException("镜像过小，缺少 AVB footer");
         int foot = img.length - 64;
-        int vbsz = (int) rd64(img, foot + 28);
-        int oldOff = (int) rd64(img, foot + 20);
+        if (!hasAvbFooter(img, foot))
+            throw new RuntimeException("AVB footer magic 不符 @" + foot);
+        int total = rd32(img, 4);
+        if (total <= 0 || total > foot)
+            throw new RuntimeException("DTBO total 非法: " + total);
+        long vbszL = rd64(img, foot + 28);
+        long oldOffL = rd64(img, foot + 20);
+        if (vbszL < 4 || vbszL > Integer.MAX_VALUE)
+            throw new RuntimeException("vbmeta_size 非法: " + vbszL);
+        if (oldOffL < 0 || oldOffL > foot || vbszL > foot - oldOffL)
+            throw new RuntimeException("vbmeta 偏移/大小越界: off=" + oldOffL + " size=" + vbszL);
+        int vbsz = (int) vbszL;
+        int oldOff = (int) oldOffL;
         int newOff = alignUp(total, PAGE);
+        if (newOff < 0 || (long) newOff + vbsz > foot)
+            throw new RuntimeException("空间不足：vbmeta 需要到 "
+                    + ((long) newOff + vbsz) + "，footer 在 " + foot);
 
-        boolean okMagic = img[oldOff] == 'A' && img[oldOff + 1] == 'V'
-                && img[oldOff + 2] == 'B' && img[oldOff + 3] == '0';
+        boolean okMagic = isAvb0(img, oldOff);
 
         byte[] vb;
         if (okMagic) {
             vb = new byte[vbsz];
             System.arraycopy(img, oldOff, vb, 0, vbsz);
         } else {
-            if (srcVbMeta == null || srcVbMeta.length != vbsz || srcVbMeta[0] != 'A')
+            if (srcVbMeta == null || srcVbMeta.length != vbsz || !isAvb0(srcVbMeta, 0))
                 throw new RuntimeException("原 vbmeta 已被覆盖，且没有可用的同机型 vbmeta 源");
             vb = srcVbMeta;
         }
-        if (newOff + vbsz > img.length)
-            throw new RuntimeException("空间不足：vbmeta 需要到 " + (newOff + vbsz) + "，分区只有 " + img.length);
 
         // 只有旧位置落在 DTBO 数据区之外时才可以清零（否则那是 FDT 数据）
         if (oldOff != newOff && oldOff >= total) {
@@ -679,7 +736,6 @@ public final class DtboTool {
         java.io.ByteArrayOutputStream strBuf = new java.io.ByteArrayOutputStream();
 
         final java.io.ByteArrayOutputStream strAcc = strBuf;
-        final java.util.List<Node> stack = new java.util.ArrayList<>();
 
         java.util.List<Node> order = new java.util.ArrayList<>();
         collectNodes(root, order);
@@ -701,7 +757,7 @@ public final class DtboTool {
 
         int szst = body.size();
         int szs = strBuf.size();
-        int total = 56 + szst + szs;
+        int total = alignUp(56 + szst + szs, 8);
 
         byte[] out = new byte[total];
         wr32(out, 0, FDT_MAGIC);
@@ -750,32 +806,44 @@ public final class DtboTool {
         for (int i = 0; i < trees.length; i++) dtbs[i] = serializeFdt(trees[i]);
 
         int entsz = t.entsz > 0 ? t.entsz : 32;
+        if (entsz < 16) throw new RuntimeException("dt_table_entry 过小: " + entsz);
+        int entriesOff = t.entriesOff >= 32 ? t.entriesOff : 32;
         int n = dtbs.length;
-        int p = 32 + n * entsz;
+        int p = entriesOff + n * entsz;
         int[] offs = new int[n];
-        for (int i = 0; i < n; i++) { offs[i] = p; p += dtbs[i].length; }
+        for (int i = 0; i < n; i++) {
+            p = alignUp(p, 8);
+            offs[i] = p;
+            p += dtbs[i].length;
+        }
 
         if (p > img.length - 64)
             throw new RuntimeException("重建后超出镜像容量（" + p + " > " + (img.length - 64) + "）");
 
         byte[] out = img.clone();
-        int clearTo = Math.max(t.total, p);
+        int clearTo = Math.min(img.length - 64, Math.max(t.total, p));
         java.util.Arrays.fill(out, 0, clearTo, (byte) 0);
 
         wr32(out, 0, DTBO_MAGIC);
         wr32(out, 4, p);
-        wr32(out, 8, 32);
+        wr32(out, 8, t.headerSize >= 32 ? t.headerSize : 32);
         wr32(out, 12, entsz);
         wr32(out, 16, n);
-        wr32(out, 20, 32);
-        wr32(out, 24, 4096);
-        wr32(out, 28, 0);
+        wr32(out, 20, entriesOff);
+        wr32(out, 24, t.pageSize != 0 ? t.pageSize : 4096);
+        wr32(out, 28, t.version);
         for (int i = 0; i < n; i++) {
-            int o = 32 + i * entsz;
+            int o = entriesOff + i * entsz;
+            if (i < t.entries.length && t.entries[i].raw != null
+                    && t.entries[i].raw.length == entsz) {
+                // 完整保留原始条目头（id / rev / custom[0..3]）
+                System.arraycopy(t.entries[i].raw, 0, out, o, entsz);
+            } else if (i < t.entries.length) {
+                wr32(out, o + 8, t.entries[i].id);
+                wr32(out, o + 12, t.entries[i].rev);
+            }
             wr32(out, o, dtbs[i].length);
             wr32(out, o + 4, offs[i]);
-            wr32(out, o + 8, i < t.entries.length ? t.entries[i].id : 0);
-            wr32(out, o + 12, i < t.entries.length ? t.entries[i].rev : 0);
             System.arraycopy(dtbs[i], 0, out, offs[i], dtbs[i].length);
         }
         return out;
@@ -783,20 +851,15 @@ public final class DtboTool {
 
     // ---------------------------------------------------------------- 刷新率超频
 
-    //#[FULL]
     /** 时钟率换算：hz * 25300000 / 3，整数除法截断（与官方样本逐项一致） */
     public static int clockrateOf(int hz) {
         return (int) (hz * 25300000L / 3L);
     }
-    //#[/FULL]
 
-    //#[FULL]
     private static final byte[] PHY_TIMINGS = {
             0x00, 0x23, 0x09, 0x09, 0x1a, 0x24, 0x09, 0x09, 0x09, 0x02, 0x04, 0x00, 0x1d, 0x0e
     };
-    //#[/FULL]
 
-    //#[FULL]
     /** 动态找面板 timing 父节点（不同系统版本 fragment 号会变） */
     public static Node findTimings(Node root) {
         java.util.List<Node> all = new java.util.ArrayList<>();
@@ -809,7 +872,6 @@ public final class DtboTool {
         }
         return null;
     }
-    //#[/FULL]
 
     /** 写入/覆盖属性 */
     public static Prop setProp(Node nd, String name, byte[] data) {
@@ -824,7 +886,6 @@ public final class DtboTool {
         setProp(nd, name, packU32(arr));
     }
 
-    //#[FULL]
     /**
      * ADFR 切档索引命令。
      * 原厂 120 档只有 high-precision 0..2 / min-fps 0..1，
@@ -839,9 +900,6 @@ public final class DtboTool {
     private static final byte[] ADFR_MIN_CMD = hexToBytes(
             "39000040000004ff5aa52d39000040000004ec01ae0039000040000011ef0000000000000000000000000000000039000000000004ff5aa500");
     private static final byte[] ADFR_CMD_STATE = hexToBytes("6473695f68735f6d6f646500");
-
-    /** ADFR 档位表固定为这块屏的完整档位表（与已验证镜像一致） */
-    private static final int[] ADFR_TABLE = {144, 135, 130, 125, 123, 120, 90, 60};
 
     private static byte[] hexToBytes(String s) {
         int n = s.length() / 2;
@@ -863,9 +921,7 @@ public final class DtboTool {
             setProp(nd, "qcom,mdss-dsi-adfr-min-fps-" + i + "-command-state", ADFR_CMD_STATE);
         }
     }
-    //#[/FULL]
 
-    //#[FULL]
     /** 从 timing 节点名里取出刷新率，如 timing@oplus_fhd_144 → 144 */
     public static int hzFromNodeName(String name) {
         int i = name.lastIndexOf('_');
@@ -878,9 +934,7 @@ public final class DtboTool {
             return 0;
         }
     }
-    //#[/FULL]
 
-    //#[FULL]
     /** 列出镜像里现有的刷新率档位（升序去重） */
     public static java.util.List<Integer> listRefreshRates(Node root) {
         java.util.List<Integer> out = new ArrayList<>();
@@ -893,18 +947,14 @@ public final class DtboTool {
         java.util.Collections.sort(out);
         return out;
     }
-    //#[/FULL]
 
-    //#[FULL]
     public static final class OcResult {
         public int added, updated, skipped, deduped;
         public String timingsNode;
         public String templateNode;
         public java.util.List<String> warnings = new java.util.ArrayList<>();
     }
-    //#[/FULL]
 
-    //#[FULL]
     /**
      * 添加/更新刷新率档位。
      * @param hzList 目标刷新率（升序或降序均可），如 {144,135,130,125,123}
@@ -946,7 +996,7 @@ public final class DtboTool {
         // ---- 2. 过滤：已存在的档位直接跳过，不重复建节点 ----
         java.util.List<Integer> toCreate = new ArrayList<>();
         for (int hz : hzList) {
-            if (hz <= 0 || hz > 200) { r.warnings.add("跳过非法档位 " + hz); continue; }
+            if (hz < 30 || hz > 200) { r.warnings.add("跳过非法档位 " + hz); continue; }
             if (existing.contains(hz)) {
                 r.warnings.add("跳过 " + hz + "Hz（已存在）");
                 r.skipped++;
@@ -973,34 +1023,7 @@ public final class DtboTool {
             r.added++;
         }
 
-        // ---- 4. ADFR 表按「实际存在的档位」生成，保证表里每一项都有对应节点 ----
-        java.util.TreeSet<Integer> tblSet =
-                new java.util.TreeSet<>(java.util.Collections.reverseOrder());
-        for (Node c : tim.children) {
-            int hz = framerateOf(c);
-            if (hz > 0) tblSet.add(hz);
-        }
-        java.util.List<Integer> adfrList = new ArrayList<>(tblSet);
-        if (adfrList.size() > 8) adfrList = adfrList.subList(0, 8);
-        int n = adfrList.size();
-        int[] adfr8 = new int[n];
-        for (int i = 0; i < n; i++) adfr8[i] = adfrList.get(i);
-        // min-fps 表：osync 表去掉最后两项、末位放 30，长度 = n-1
-        int mn = Math.max(1, n - 1);
-        int[] adfrMin8 = new int[mn];
-        for (int i = 0; i < mn - 1 && i < n; i++) adfrMin8[i] = adfr8[i];
-        adfrMin8[mn - 1] = 30;
-
-        // ---- 5. 表与命令只写到 oplus_fhd_* 节点（sdc 系保持原样）----
-        for (Node c : tim.children) {
-            if (!c.name.startsWith("timing@oplus_fhd_")) continue;
-            setU32(c, "oplus,adfr-osync-hw-stabilize-frame-config-table", adfr8);
-            setU32(c, "oplus,adfr-high-precision-fps-mapping-table", adfr8);
-            setU32(c, "oplus,adfr-min-fps-mapping-table", adfrMin8);
-            ensureAdfrCommands(c, n);
-        }
-
-        // ---- 6.5 消除重复 framerate ----
+        // ---- 4. 先消除重复 framerate ----
         // 原厂同时有 timing@sdc_fhd_120 和 timing@oplus_fhd_120，两者 framerate 都是 120，
         // 系统会识别成两个 120 档。这里同 framerate 时保留 oplus 系（带 ADFR 表），
         // 删掉 sdc 系里重复的那个；90/60 不受影响（oplus 系没有这两个节点）。
@@ -1022,28 +1045,30 @@ public final class DtboTool {
         }
         tim.children.clear();
         tim.children.addAll(dedup);
-        // 删完后重新同步 ADFR 表，避免表里留着没有节点的档位
-        java.util.TreeSet<Integer> tblSet2 =
+
+        // ---- 5. ADFR 表按最终实际存在的档位只生成一次，保证表里每一项都有对应节点 ----
+        java.util.TreeSet<Integer> tblSet =
                 new java.util.TreeSet<>(java.util.Collections.reverseOrder());
         for (Node c : tim.children) {
             int hz = framerateOf(c);
-            if (hz > 0) tblSet2.add(hz);
+            if (hz > 0) tblSet.add(hz);
         }
-        java.util.List<Integer> list2 = new ArrayList<>(tblSet2);
-        if (list2.size() > 8) list2 = list2.subList(0, 8);
-        int n2 = list2.size();
-        int[] adfr2 = new int[n2];
-        for (int i = 0; i < n2; i++) adfr2[i] = list2.get(i);
-        int mn2 = Math.max(1, n2 - 1);
-        int[] adfrMin2 = new int[mn2];
-        for (int i = 0; i < mn2 - 1 && i < n2; i++) adfrMin2[i] = adfr2[i];
-        adfrMin2[mn2 - 1] = 30;
+        java.util.List<Integer> adfrList = new ArrayList<>(tblSet);
+        if (adfrList.size() > 8) adfrList = adfrList.subList(0, 8);
+        int n = adfrList.size();
+        int[] adfr8 = new int[n];
+        for (int i = 0; i < n; i++) adfr8[i] = adfrList.get(i);
+        // min-fps 表：osync 表去掉最后两项、末位放 30，长度 = n-1
+        int mn = Math.max(1, n - 1);
+        int[] adfrMin8 = new int[mn];
+        for (int i = 0; i < mn - 1 && i < n; i++) adfrMin8[i] = adfr8[i];
+        adfrMin8[mn - 1] = 30;
         for (Node c : tim.children) {
             if (!c.name.startsWith("timing@oplus_fhd_")) continue;
-            setU32(c, "oplus,adfr-osync-hw-stabilize-frame-config-table", adfr2);
-            setU32(c, "oplus,adfr-high-precision-fps-mapping-table", adfr2);
-            setU32(c, "oplus,adfr-min-fps-mapping-table", adfrMin2);
-            ensureAdfrCommands(c, n2);
+            setU32(c, "oplus,adfr-osync-hw-stabilize-frame-config-table", adfr8);
+            setU32(c, "oplus,adfr-high-precision-fps-mapping-table", adfr8);
+            setU32(c, "oplus,adfr-min-fps-mapping-table", adfrMin8);
+            ensureAdfrCommands(c, n);
         }
 
         // ---- 7. 重排：新档位降序在前，原厂节点在后 ----
@@ -1068,14 +1093,5 @@ public final class DtboTool {
         Prop p = nd.prop("qcom,mdss-dsi-panel-framerate");
         return (p == null || p.data.length < 4) ? 0 : rd32(p.data, 0);
     }
-    //#[/FULL]
-
-    //#[FULL]
-    private static void setU32IfShorter(Node nd, String name, int[] arr) {
-        Prop p = nd.prop(name);
-        if (p != null && p.data.length / 4 >= arr.length) return;
-        setU32(nd, name, arr);
-    }
-    //#[/FULL]
 
 } // class

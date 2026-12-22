@@ -17,14 +17,22 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 
 /**
  * 主界面：WebView 承载 UI，Java 侧负责 DTBO 读写。
@@ -41,20 +49,33 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private boolean picking = false;
+    private volatile boolean picking = false;
+    /** extract / build / flash / restore 互斥，防止并发写分区 */
+    private final AtomicBoolean opBusy = new AtomicBoolean(false);
+    private static final String BUSY_JSON = "{\"ok\":false,\"msg\":\"已有操作正在进行，请稍候\"}";
+    /** 来自梦华工具箱 OTA 自检的跳转 */
+    private volatile boolean otaFromMht = false;
+    private boolean otaHintShown = false;
+
+    private static final long MAX_URI_BYTES = 64L * 1024 * 1024;
+    private static final String BACKUP_DIR = "/sdcard/Download/dtbo_backups";
 
     /** 当前选中的镜像 */
-    private byte[] curImg = null;
+    private volatile byte[] curImg = null;
     /** 本机原版镜像（用于给被覆盖的 vbmeta 提供来源） */
-    private byte[] origImg = null;
+    private volatile byte[] origImg = null;
     /** 当前镜像来自哪个槽 */
-    private String curSlot = null;
+    private volatile String curSlot = null;
     /** 生成结果 */
-    private byte[] outImg = null;
+    private volatile byte[] outImg = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        Intent launch = getIntent();
+        if (launch != null && "mht_ota".equals(launch.getStringExtra("from")))
+            otaFromMht = true;
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         if (Build.VERSION.SDK_INT >= 23) {
@@ -81,17 +102,34 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
 
         web.setBackgroundColor(0xFFF7F7F7);
         web.setWebViewClient(new WebViewClient(){
             @Override
+            public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                return handleNavigation(url);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest request) {
+                if (request == null || request.getUrl() == null) return true;
+                return handleNavigation(request.getUrl().toString());
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
                 android.util.Log.i("A5P", "page finished: " + url);
+                if (otaFromMht && !otaHintShown) {
+                    otaHintShown = true;
+                    js("otaHint", otaHintJson());
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
@@ -105,13 +143,31 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
+    /** 只允许加载内置页面；其余导航交给系统浏览器，返回 true 阻止 WebView 打开。 */
+    private boolean handleNavigation(String url) {
+        if (url == null) return true;
+        if (url.startsWith("file:///android_asset/")) return false;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            android.util.Log.w("A5P", "无法用系统浏览器打开链接: " + url);
+        }
+        return true;
+    }
+
+    private static String otaHintJson() {
+        return "{\"msg\":" + q("检测到系统 OTA 后跳转，建议先从本机或新 OTA 包重新提取 DTBO 并生成刷入") + "}";
+    }
+
     // ------------------------------------------------------------ 底层
 
     /** su 路径缓存：App 进程的 PATH 里没有 /system/bin，
      *  直接用 "su" 会报 ENOENT，必须用绝对路径并逐个探测。 */
-    private String suPath = null;
+    private volatile String suPath = null;
     /** 探测失败的时间戳，避免短时间内反复探测刷屏 */
-    private long suFailAt = 0;
+    private volatile long suFailAt = 0;
     private static final long SU_CACHE_MS = 2000;
 
     private static final String[] SU_CANDIDATES = {
@@ -195,7 +251,12 @@ public class MainActivity extends Activity {
         int n;
         while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
         in.close();
-        try { p.waitFor(); } catch (InterruptedException ignored) {}
+        int code;
+        try { code = p.waitFor(); } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("读取分区被中断");
+        }
+        if (code != 0) throw new IOException("读取分区失败（dd exit " + code + "）：" + part);
         byte[] out = bos.toByteArray();
         if (out.length == 0) throw new IOException("读取分区为空，可能没有获得 root 授权");
         return out;
@@ -221,19 +282,31 @@ public class MainActivity extends Activity {
         String line;
         while ((line = r.readLine()) != null) sb.append(line).append(' ');
         r.close();
-        try { p.waitFor(); } catch (InterruptedException ignored) {}
+        int code;
+        try { code = p.waitFor(); } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("写入分区被中断");
+        }
+        if (code != 0) throw new IOException("dd 写入分区失败（exit " + code + "）：" + sb.toString().trim());
         return sb.toString().trim();
     }
 
-    /** 用 su 把内存数据保存到下载目录 */
-    private String saveToDownload(byte[] data, String name) throws IOException {
+    /** 用 su 把内存数据保存到指定目录（目录必须为白名单内绝对路径） */
+    private String saveToDownload(byte[] data, String name, String dir) throws IOException {
         String su = su();
         if (su == null) throw new IOException("找不到可用的 su");
-        String path = "/sdcard/Download/" + name;
+        if (name == null || !name.matches("[A-Za-z0-9._-]+"))
+            throw new IOException("非法文件名：" + name);
+        if (dir == null || !dir.matches("/[A-Za-z0-9._/-]+"))
+            throw new IOException("非法保存目录：" + dir);
+        String[] mk = sh("mkdir -p '" + dir + "'");
+        if (!"0".equals(mk[0]))
+            throw new IOException("无法创建目录：" + dir + "（" + mk[1].trim() + "）");
+        String path = dir + "/" + name;
         Process p;
         try {
             p = new ProcessBuilder(su, "-c",
-                    "dd of=" + path + " bs=4096 2>&1").start();
+                    "dd of='" + path + "' bs=4096 conv=fsync 2>&1").start();
         } catch (Exception e) {
             throw new IOException("无法启动 su：" + e.getMessage());
         }
@@ -241,10 +314,27 @@ public class MainActivity extends Activity {
         os.write(data);
         os.flush();
         os.close();
+        StringBuilder sb = new StringBuilder();
         BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-        while (r.readLine() != null) { /* 丢弃 dd 统计 */ }
+        String line;
+        while ((line = r.readLine()) != null) sb.append(line).append(' ');
         r.close();
-        try { p.waitFor(); } catch (InterruptedException ignored) {}
+        int code;
+        try { code = p.waitFor(); } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("保存备份被中断");
+        }
+        if (code != 0) throw new IOException("备份写入失败（exit " + code + "）：" + sb.toString().trim());
+        String[] st = sh("stat -c %s '" + path + "'");
+        if (!"0".equals(st[0])) throw new IOException("无法校验备份文件大小：" + st[1].trim());
+        long actual;
+        try {
+            actual = Long.parseLong(st[1].trim());
+        } catch (Exception e) {
+            throw new IOException("备份文件大小无法解析：" + st[1].trim());
+        }
+        if (actual != data.length)
+            throw new IOException("备份文件大小校验失败：期望 " + data.length + " B，实际 " + actual + " B");
         return path;
     }
 
@@ -264,7 +354,12 @@ public class MainActivity extends Activity {
         int n;
         while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
         in.close();
-        try { p.waitFor(); } catch (InterruptedException ignored) {}
+        int code;
+        try { code = p.waitFor(); } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("读取备份被中断");
+        }
+        if (code != 0) throw new IOException("读取备份失败（exit " + code + "）：" + path);
         byte[] out = bos.toByteArray();
         if (out.length == 0) throw new IOException("读取备份失败：" + path);
         return out;
@@ -275,12 +370,15 @@ public class MainActivity extends Activity {
     }
 
     private String slotSuffix() {
-        String s = sh("getprop ro.boot.slot_suffix")[1].trim();
+        String[] r = sh("getprop ro.boot.slot_suffix");
+        String s = "0".equals(r[0]) ? r[1].trim() : "";
         if (s.isEmpty()) {
-            String sl = sh("getprop ro.boot.slot")[1].trim();
+            r = sh("getprop ro.boot.slot");
+            String sl = "0".equals(r[0]) ? r[1].trim() : "";
             if (!sl.isEmpty()) s = "_" + sl;
         }
-        return s;
+        // 无 root 时 sh() 会返回错误文本，绝不能把它当成槽位
+        return s.matches("_[A-Za-z0-9]+") ? s : "";
     }
 
     /** 本机是 A/B 分槽（dtbo_a / dtbo_b），必须按槽位拼路径 */
@@ -290,7 +388,7 @@ public class MainActivity extends Activity {
 
     /** 指定槽位对应的分区路径，不存在返回空串 */
     private String partForSlot(String slot) {
-        if (slot == null || slot.isEmpty()) return "";
+        if (!"_a".equals(slot) && !"_b".equals(slot)) return "";
         String[] cand = {
                 "/dev/block/by-name/dtbo" + slot,
                 "/dev/block/bootdevice/by-name/dtbo" + slot,
@@ -302,48 +400,85 @@ public class MainActivity extends Activity {
         return "";
     }
 
-    // ------------------------------------------------------------ 简易 JSON 取值
+    private static final Pattern BACKUP_NAME = Pattern.compile("^a5p_dtbo_backup_[0-9]+\\.img$");
 
-    private static String jStr(String json, String key, String def) {
-        int i = json.indexOf("\"" + key + "\":");
-        if (i < 0) return def;
-        int j = json.indexOf('"', i + key.length() + 3);
-        if (j < 0) return def;
-        int k = json.indexOf('"', j + 1);
-        if (k < 0) return def;
-        return json.substring(j + 1, k);
+    private static boolean validBackupName(String name) {
+        return name != null && BACKUP_NAME.matcher(name).matches();
     }
 
-    private static int jInt(String json, String key, int def) {
-        int i = json.indexOf("\"" + key + "\":");
-        if (i < 0) return def;
-        int s = i + key.length() + 3;
-        int e = s;
-        while (e < json.length() && "-0123456789".indexOf(json.charAt(e)) >= 0) e++;
-        if (e == s) return def;
-        try { return Integer.parseInt(json.substring(s, e)); } catch (Exception ex) { return def; }
+    private static int clampInt(int v, int min, int max) {
+        return v < min ? min : (v > max ? max : v);
     }
 
-    private static boolean jBool(String json, String key, boolean def) {
-        int i = json.indexOf("\"" + key + "\":");
-        if (i < 0) return def;
-        return json.startsWith("true", i + key.length() + 3);
-    }
-
-    private static int[] jIntArr(String json, String key) {
-        int i = json.indexOf("\"" + key + "\":[");
-        if (i < 0) return new int[0];
-        int j = json.indexOf(']', i);
-        if (j < 0) return new int[0];
-        String s = json.substring(i + key.length() + 4, j).trim();
-        if (s.isEmpty()) return new int[0];
-        List<Integer> vals = new ArrayList<>();
-        for (String p : s.split(",")) {
-            try { vals.add(Integer.parseInt(p.trim())); } catch (Exception ignored) {}
+    private static boolean isProtocolPermutation(String s) {
+        if (s == null) return false;
+        String[] parts = s.split(",");
+        if (parts.length != 4) return false;
+        boolean[] seen = new boolean[5];
+        for (String p : parts) {
+            int v;
+            try { v = Integer.parseInt(p.trim()); } catch (Exception e) { return false; }
+            if (v < 1 || v > 4 || seen[v]) return false;
+            seen[v] = true;
         }
-        int[] out = new int[vals.size()];
-        for (int k = 0; k < out.length; k++) out[k] = vals.get(k);
-        return out;
+        return true;
+    }
+
+    private long partitionSize(String part) throws IOException {
+        String[] r = sh("blockdev --getsize64 " + part);
+        if (!"0".equals(r[0]))
+            throw new IOException("无法读取分区大小（" + part + "）：" + r[1].trim());
+        try {
+            long size = Long.parseLong(r[1].trim());
+            if (size <= 0) throw new IOException("分区大小无效：" + size);
+            return size;
+        } catch (NumberFormatException e) {
+            throw new IOException("分区大小无法解析：" + r[1].trim());
+        }
+    }
+
+    private void requireTargetDevice() throws IOException {
+        String model = Build.MODEL == null ? "" : Build.MODEL;
+        String device = sh("getprop ro.product.device")[1].trim();
+        if (!model.toUpperCase(Locale.US).contains("PKR110")
+                && !device.toUpperCase(Locale.US).contains("PKR110")) {
+            throw new IOException("机型校验失败：当前设备为 " + model + " / " + device + "，仅允许 PKR110");
+        }
+    }
+
+    private void checkImageSize(String part, int imageLength) throws IOException {
+        long partSize = partitionSize(part);
+        if (imageLength > partSize)
+            throw new IOException("镜像大小 " + imageLength + " B 超过分区大小 " + partSize + " B");
+        if (imageLength != partSize)
+            throw new IOException("镜像大小 " + imageLength + " B 与分区大小 " + partSize + " B 不一致，拒绝刷写");
+    }
+
+    private static String sha256(byte[] data) throws IOException {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(data);
+            StringBuilder sb = new StringBuilder(d.length * 2);
+            for (byte x : d) {
+                String h = Integer.toHexString(x & 0xFF);
+                if (h.length() == 1) sb.append('0');
+                sb.append(h);
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException("系统不支持 SHA-256");
+        }
+    }
+
+    private String verifyAfterWrite(String part, byte[] written) throws IOException {
+        byte[] back = readPartition(part);
+        String want = sha256(written);
+        String got = sha256(back);
+        if (back.length != written.length || !want.equals(got)) {
+            throw new IOException("刷入后回读校验失败：写入 " + written.length + " B / 回读 " + back.length
+                    + " B，SHA-256 不一致");
+        }
+        return got;
     }
 
     private void js(String fn, String arg) {
@@ -362,8 +497,7 @@ public class MainActivity extends Activity {
 
     private static String q(String s) {
         if (s == null) return "null";
-        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", "\\n").replace("\r", "") + "\"";
+        return JSONObject.quote(s);
     }
 
     private byte[] readUri(Uri uri) throws IOException {
@@ -371,9 +505,18 @@ public class MainActivity extends Activity {
         if (in == null) throw new IOException("无法打开文件");
         ByteArrayOutputStream bos = new ByteArrayOutputStream(32 * 1024 * 1024);
         byte[] buf = new byte[1 << 16];
-        int n;
-        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-        in.close();
+        long total = 0;
+        try {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_URI_BYTES)
+                    throw new IOException("文件过大（超过 64 MB 上限），拒绝载入");
+                bos.write(buf, 0, n);
+            }
+        } finally {
+            try { in.close(); } catch (Exception ignored) {}
+        }
         return bos.toByteArray();
     }
 
@@ -486,6 +629,9 @@ public class MainActivity extends Activity {
     /** DEFLATE 解压 zip 内的 entry 到目标文件 */
     private void inflateZipEntry(PayloadParser.Source src, ZipLocator.Entry e,
                                  java.io.File dst, List<String> log) throws IOException {
+        long need = e.uncompressedSize + 64L * 1024 * 1024;
+        if (e.uncompressedSize > 0 && getCacheDir().getUsableSpace() <= need)
+            throw new IOException("缓存空间不足：需要至少 " + need + " B 可用空间");
         InputStream in = new SourceInputStream(src, e.dataStart, e.compressedSize);
         // zip 里是 raw deflate（无 zlib 头），必须传 nowrap=true，否则 incorrect header check
         java.util.zip.Inflater inf = new java.util.zip.Inflater(true);
@@ -511,6 +657,8 @@ public class MainActivity extends Activity {
         } finally {
             try { out.close(); } catch (Exception ignored) {}
             try { zis.close(); } catch (Exception ignored) {}
+            // Inflater(true) 传给 InflaterInputStream 时关闭流不会释放 native 内存
+            try { inf.end(); } catch (Exception ignored) {}
         }
         log.add("payload.bin 已就绪 " + (total / 1048576) + " MB");
     }
@@ -533,22 +681,6 @@ public class MainActivity extends Activity {
         if (freed > 0 && log != null)
             log.add("已清理缓存 " + (freed / 1048576) + " MB");
         return freed;
-    }
-
-    private void copySourceToFile(PayloadParser.Source src, java.io.File dst, List<String> log) throws IOException {
-        long len = src.length();
-        OutputStream out = new java.io.BufferedOutputStream(new java.io.FileOutputStream(dst), 1 << 20);
-        byte[] buf = new byte[1 << 20];
-        long done = 0; int lastPct = -1;
-        while (done < len) {
-            int n = (int) Math.min(buf.length, len - done);
-            src.readFully(done, buf, 0, n);
-            out.write(buf, 0, n);
-            done += n;
-            int pct = (int) (done * 100 / len);
-            if (pct / 10 != lastPct / 10) { lastPct = pct; log.add("复制 " + pct + "%"); }
-        }
-        out.close();
     }
 
     private byte[] extractDtboFromPayloadFile(java.io.File f, List<String> log) throws IOException {
@@ -632,7 +764,23 @@ public class MainActivity extends Activity {
 
         /** 从指定槽位提取 DTBO 到内存 */
         @JavascriptInterface
-        public String extract(String slot) {
+        public void extract(final String slot) {
+            if (!opBusy.compareAndSet(false, true)) {
+                js("extractResult", BUSY_JSON);
+                return;
+            }
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        js("extractResult", extractInternal(slot));
+                    } finally {
+                        opBusy.set(false);
+                    }
+                }
+            }).start();
+        }
+
+        private String extractInternal(String slot) {
             if (!hasRoot()) return "{\"ok\":false,\"msg\":\"没有 root 权限\"}";
             String part = partForSlot(slot);
             if (part.isEmpty()) return "{\"ok\":false,\"msg\":" + q("找不到分区 dtbo" + slot) + "}";
@@ -697,14 +845,24 @@ public class MainActivity extends Activity {
                 byte[] img = curImg;
                 DtboTool.Table t = DtboTool.parseTable(img);
                 DtboTool.AvbInfo ai = DtboTool.inspectAvb(img);
-                DtboTool.Node root = DtboTool.parseFdt(img, t.entries[0].off);
-                DtboTool.Node pps = DtboTool.nodeAt(root, DtboTool.PPS_PATH);
-                DtboTool.Node ufcs = DtboTool.nodeAt(root, DtboTool.UFCS_PATH);
-                int ppsMax = pps == null ? -1 : val(pps, "oplus,curr_max_ma");
-                int ufcsOv = ufcs == null ? -1 : val(ufcs, "oplus,ufcs_ibat_over_third");
-                //#[FULL]
-                java.util.List<Integer> hz = DtboTool.listRefreshRates(root);
-                //#[/FULL]
+                if (t.entries.length == 0)
+                    return "{\"ok\":false,\"msg\":\"镜像没有 DTB 条目\"}";
+                int ppsMax = -1;
+                int ufcsOv = -1;
+                java.util.List<Integer> hz = new ArrayList<>();
+                for (int ei = 0; ei < t.entries.length; ei++) {
+                    DtboTool.Node root = DtboTool.parseFdt(img, t.entries[ei].off);
+                    DtboTool.Node pps = DtboTool.nodeAtOrSearch(root, DtboTool.PPS_PATH);
+                    DtboTool.Node ufcs = DtboTool.nodeAtOrSearch(root, DtboTool.UFCS_PATH);
+                    int pm = pps == null ? -1 : val(pps, "oplus,curr_max_ma");
+                    int uo = ufcs == null ? -1 : val(ufcs, "oplus,ufcs_ibat_over_third");
+                    if (pm > ppsMax) ppsMax = pm;
+                    if (uo > ufcsOv) ufcsOv = uo;
+                    java.util.List<Integer> oneHz = DtboTool.listRefreshRates(root);
+                    for (Integer h : oneHz)
+                        if (h != null && !hz.contains(h)) hz.add(h);
+                }
+                java.util.Collections.sort(hz);
                 StringBuilder sb = new StringBuilder("{");
                 sb.append("\"ok\":true");
                 sb.append(",\"size\":").append(img.length);
@@ -712,20 +870,25 @@ public class MainActivity extends Activity {
                 sb.append(",\"entries\":").append(t.entries.length);
                 sb.append(",\"ppsMax\":").append(ppsMax);
                 sb.append(",\"ufcsOver\":").append(ufcsOv);
+                sb.append(",\"pps5AUnlocked\":").append(ppsMax >= 5000);
+                sb.append(",\"ufcs7AUnlocked\":").append(ufcsOv >= 7000);
                 sb.append(",\"avbValid\":").append(ai.oldValid);
                 sb.append(",\"avbMagic\":").append(q(ai.oldMagic));
                 sb.append(",\"avbWillMove\":").append(ai.moved);
-                //#[FULL]
                 sb.append(",\"hz\":[");
                 for (int i = 0; i < hz.size(); i++) {
                     if (i > 0) sb.append(',');
                     sb.append(hz.get(i));
                 }
+                sb.append("],\"ocHz\":[");
+                boolean firstOc = true;
+                for (int i = 0; i < hz.size(); i++) {
+                    if (hz.get(i) <= 120) continue;
+                    if (!firstOc) sb.append(',');
+                    firstOc = false;
+                    sb.append(hz.get(i));
+                }
                 sb.append("]}");
-                //#[/FULL]
-                //#[CHARGE]
-                sb.append(",\"hz\":[]}");
-                //#[/CHARGE]
                 return sb.toString();
             } catch (Exception e) {
                 return "{\"ok\":false,\"msg\":" + q("解析失败：" + e.getMessage()) + "}";
@@ -734,63 +897,86 @@ public class MainActivity extends Activity {
 
         /** 生成修改后的镜像（统一走 FDT 重建，支持阶梯行数变化） */
         @JavascriptInterface
-        public String build(String optsJson) {
-            if (curImg == null) return "{\"ok\":false,\"msg\":\"还没有选择镜像\"}";
+        public void build(final String optsJson) {
+            if (!opBusy.compareAndSet(false, true)) {
+                js("buildResult", BUSY_JSON);
+                return;
+            }
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        js("buildResult", buildInternal(optsJson));
+                    } finally {
+                        opBusy.set(false);
+                    }
+                }
+            }).start();
+        }
+
+        private String buildInternal(String optsJson) {
+            byte[] base = curImg;
+            byte[] orig = origImg;
+            if (base == null) return "{\"ok\":false,\"msg\":\"还没有选择镜像\"}";
             try {
-                byte[] base = curImg;
                 DtboTool.Table t = DtboTool.parseTable(base);
                 DtboTool.Node[] trees = new DtboTool.Node[t.entries.length];
                 for (int i = 0; i < trees.length; i++)
                     trees[i] = DtboTool.parseFdt(base, t.entries[i].off);
 
+                JSONObject jo = new JSONObject(optsJson == null ? "{}" : optsJson);
                 DtboTool.Options o = new DtboTool.Options();
-                o.preset = jStr(optsJson, "preset", "aggressive");
-                o.pps5A = jBool(optsJson, "pps5A", true);
-                o.ufcs7A = jBool(optsJson, "ufcs7A", true);
-                o.ppsA = jInt(optsJson, "ppsA", 4500);
-                o.ppsB = jInt(optsJson, "ppsB", 3500);
-                o.ppsC = jInt(optsJson, "ppsC", 3000);
-                o.ppsD = jInt(optsJson, "ppsD", 2000);
-                o.knee = jInt(optsJson, "knee", 4470);
-                o.term = jInt(optsJson, "term", 4500);
-                o.svcOn = jBool(optsJson, "svcOn", false);
-                o.svcA = jInt(optsJson, "svcA", 50);
-                o.svcB = jInt(optsJson, "svcB", 38);
-                o.svcC = jInt(optsJson, "svcC", 25);
-                o.tempOffset = jInt(optsJson, "tempOffset", 0);
-                o.dtb0 = jBool(optsJson, "dtb0", true);
-                o.dtb1 = jBool(optsJson, "dtb1", true);
-                String ord = jStr(optsJson, "protocolOrder", "");
-                o.protocolOrder = ord.isEmpty() ? null : ord;
+                o.preset = jo.optString("preset", "aggressive");
+                o.pps5A = jo.optBoolean("pps5A", true);
+                o.ufcs7A = jo.optBoolean("ufcs7A", true);
+                o.ppsA = clampInt(jo.optInt("ppsA", 4500), 1000, 5000);
+                o.ppsB = clampInt(jo.optInt("ppsB", 3500), 1000, 5000);
+                o.ppsC = clampInt(jo.optInt("ppsC", 3000), 1000, 5000);
+                o.ppsD = clampInt(jo.optInt("ppsD", 2000), 1000, 5000);
+                o.knee = clampInt(jo.optInt("knee", 4470), 4200, 4520);
+                o.term = clampInt(jo.optInt("term", 4500), 4400, 4550);
+                if (o.knee > o.term) o.knee = o.term;
+                o.svcOn = jo.optBoolean("svcOn", false);
+                o.svcA = clampInt(jo.optInt("svcA", 50), 5, 91);
+                o.svcB = clampInt(jo.optInt("svcB", 38), 5, 91);
+                o.svcC = clampInt(jo.optInt("svcC", 25), 5, 91);
+                o.tempOffset = clampInt(jo.optInt("tempOffset", 0), -4, 4);
+                o.dtb0 = jo.optBoolean("dtb0", true);
+                o.dtb1 = jo.optBoolean("dtb1", true);
+                String ord = jo.optString("protocolOrder", "").trim();
+                if (!ord.isEmpty()) {
+                    if (!isProtocolPermutation(ord))
+                        return "{\"ok\":false,\"msg\":\"协议顺序必须为 1,2,3,4 的合法全排列\"}";
+                    o.protocolOrder = ord;
+                } else {
+                    o.protocolOrder = null;
+                }
 
-                boolean doCharge = !"none".equals(jStr(optsJson, "charge", "on"));
-                //#[FULL]
-                boolean doOc = jBool(optsJson, "oc", false);
-                int[] hzList = jIntArr(optsJson, "hz");
-                //#[/FULL]
-                //#[CHARGE]
-                boolean doOc = false;
-                int[] hzList = new int[0];
-                //#[/CHARGE]
+                boolean doCharge = !"none".equals(jo.optString("charge", "on"));
+                boolean doOc = jo.optBoolean("oc", false);
+                JSONArray hzArr = jo.optJSONArray("hz");
+                int[] hzList = new int[hzArr == null ? 0 : hzArr.length()];
+                for (int i = 0; i < hzList.length; i++) hzList[i] = hzArr.optInt(i, 0);
 
                 if (!doCharge && !doOc)
                     return "{\"ok\":false,\"msg\":\"请至少选择一项要做的改动\"}";
-                //#[FULL]
                 if (doOc && hzList.length == 0)
                     return "{\"ok\":false,\"msg\":\"刷新率档位为空，请填写如 144,120,90\"}";
-                //#[/FULL]
+                for (int hz : hzList) {
+                    if (hz < 30 || hz > 200)
+                        return "{\"ok\":false,\"msg\":" + q("刷新率档位超出范围（30–200 Hz）：" + hz) + "}";
+                }
                 if (!o.dtb0 && !o.dtb1)
                     return "{\"ok\":false,\"msg\":\"至少选择一个目标 DTB\"}";
 
                 List<String> log = new ArrayList<>();
                 int changed = 0;
-                //#[FULL]
                 int ocAdded = 0, ocUpdated = 0, ocSkipped = 0;
-                //#[/FULL]
 
 
                 for (int i = 0; i < trees.length; i++) {
-                    boolean sel = (i == 0) ? o.dtb0 : (i == 1 && o.dtb1);
+                    // 兼容任意数量条目：单条目时任一开关即处理；多条目时首个看 dtb0、其余看 dtb1
+                    boolean sel = (trees.length == 1) ? (o.dtb0 || o.dtb1)
+                            : (i == 0 ? o.dtb0 : o.dtb1);
                     if (!sel) { log.add("DTB" + i + " 按要求跳过"); continue; }
 
                     if (doCharge) {
@@ -798,7 +984,6 @@ public class MainActivity extends Activity {
                         changed += c;
                         log.add("DTB" + i + " 充电改动 " + c + " 处");
                     }
-                    //#[FULL]
                     if (doOc) {
                         DtboTool.OcResult r = DtboTool.addRefreshRates(trees[i], hzList);
                         ocAdded += r.added;
@@ -808,15 +993,9 @@ public class MainActivity extends Activity {
                         log.add("DTB" + i + " 超频新增 " + r.added + " 档、更新 " + r.updated + " 档"
                                 + (r.skipped > 0 ? "、跳过 " + r.skipped + " 档" : ""));
                     }
-                    //#[/FULL]
                 }
 
-                //#[FULL]
                 if (changed == 0 && ocAdded == 0 && ocUpdated == 0)
-                //#[/FULL]
-                //#[CHARGE]
-                if (changed == 0)
-                //#[/CHARGE]
 
                     return "{\"ok\":false,\"msg\":\"没有产生任何改动（可能已是目标状态）\"}";
 
@@ -824,21 +1003,27 @@ public class MainActivity extends Activity {
 
                 boolean avbFixed = false;
                 DtboTool.AvbInfo ai = DtboTool.inspectAvb(out);
-                if (!ai.oldValid) {
+                DtboTool.Table tBuilt = DtboTool.parseTable(out);
+                int foot = out.length - 64;
+                boolean needFixAvb = !ai.oldValid || ai.moved
+                        || DtboTool.rd64(out, foot + 12) != tBuilt.total;
+                if (needFixAvb) {
                     byte[] vbSrc = null;
-                    DtboTool.AvbInfo as = DtboTool.inspectAvb(base);
-                    if (as.oldValid) {
-                        vbSrc = new byte[as.vbsz];
-                        System.arraycopy(base, as.oldOff, vbSrc, 0, as.vbsz);
-                    } else if (origImg != null) {
-                        DtboTool.AvbInfo ao = DtboTool.inspectAvb(origImg);
-                        if (ao.oldValid) {
-                            vbSrc = new byte[ao.vbsz];
-                            System.arraycopy(origImg, ao.oldOff, vbSrc, 0, ao.vbsz);
+                    if (!ai.oldValid) {
+                        DtboTool.AvbInfo as = DtboTool.inspectAvb(base);
+                        if (as.oldValid) {
+                            vbSrc = new byte[as.vbsz];
+                            System.arraycopy(base, as.oldOff, vbSrc, 0, as.vbsz);
+                        } else if (orig != null) {
+                            DtboTool.AvbInfo ao = DtboTool.inspectAvb(orig);
+                            if (ao.oldValid) {
+                                vbSrc = new byte[ao.vbsz];
+                                System.arraycopy(orig, ao.oldOff, vbSrc, 0, ao.vbsz);
+                            }
                         }
+                        if (vbSrc == null)
+                            return "{\"ok\":false,\"msg\":" + q("该镜像 vbmeta 已损坏且无可用来源，请先提取本机再试") + "}";
                     }
-                    if (vbSrc == null)
-                        return "{\"ok\":false,\"msg\":" + q("该镜像 vbmeta 已损坏且无可用来源，请先提取本机再试") + "}";
                     DtboTool.fixAvb(out, vbSrc);
                     avbFixed = true;
                 }
@@ -850,7 +1035,7 @@ public class MainActivity extends Activity {
                 try {
                     String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss",
                             java.util.Locale.US).format(new java.util.Date());
-                    autoSaved = saveToDownload(out, "ace5pro_dtbo_" + stamp + ".img");
+                    autoSaved = saveToDownload(out, "ace5pro_dtbo_" + stamp + ".img", "/sdcard/Download");
                     log.add("已自动保存");
                 } catch (Exception e) {
                     log.add("自动保存失败：" + e.getMessage());
@@ -862,37 +1047,28 @@ public class MainActivity extends Activity {
                 StringBuilder sb = new StringBuilder("{");
                 sb.append("\"ok\":true");
                 sb.append(",\"changed\":").append(changed);
-                //#[FULL]
                 sb.append(",\"ocAdded\":").append(ocAdded);
                 sb.append(",\"ocUpdated\":").append(ocUpdated);
                 sb.append(",\"ocSkipped\":").append(ocSkipped);
-                //#[/FULL]
-                //#[CHARGE]
-                sb.append(",\"ocAdded\":0");
-                sb.append(",\"ocUpdated\":0");
-                sb.append(",\"ocSkipped\":0");
-                //#[/CHARGE]
                 sb.append(",\"total\":").append(tAfter.total);
                 sb.append(",\"size\":").append(out.length);
                 sb.append(",\"avbNewOff\":").append(after.newOff);
                 sb.append(",\"avbFixed\":").append(avbFixed);
                 sb.append(",\"avbValid\":").append(after.oldValid);
                 sb.append(",\"savedTo\":").append(q(autoSaved));
-                //#[FULL]
                 {
-                    java.util.List<Integer> gotHz = DtboTool.listRefreshRates(
-                            trees.length > 0 ? trees[0] : null);
+                    java.util.TreeSet<Integer> gotHz = new java.util.TreeSet<>();
+                    for (DtboTool.Node tr : trees) {
+                        if (tr == null) continue;
+                        gotHz.addAll(DtboTool.listRefreshRates(tr));
+                    }
                     StringBuilder hb = new StringBuilder();
-                    for (int i = 0; i < gotHz.size(); i++) {
-                        if (i > 0) hb.append('/');
-                        hb.append(gotHz.get(i));
+                    for (Integer h : gotHz) {
+                        if (hb.length() > 0) hb.append('/');
+                        hb.append(h);
                     }
                     sb.append(",\"hzAfter\":").append(q(hb.toString()));
                 }
-                //#[/FULL]
-                //#[CHARGE]
-                sb.append(",\"hzAfter\":\"\"");
-                //#[/CHARGE]
                 StringBuilder lg = new StringBuilder();
                 for (String s : log) lg.append(s).append("; ");
                 sb.append(",\"log\":").append(q(lg.toString()));
@@ -905,19 +1081,40 @@ public class MainActivity extends Activity {
 
         /** 刷入指定槽位 */
         @JavascriptInterface
-        public String flash(String slot) {
+        public void flash(final String slot) {
+            if (!opBusy.compareAndSet(false, true)) {
+                js("flashResult", BUSY_JSON);
+                return;
+            }
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        js("flashResult", flashInternal(slot));
+                    } finally {
+                        opBusy.set(false);
+                    }
+                }
+            }).start();
+        }
+
+        private String flashInternal(String slot) {
+            byte[] out = outImg;
             if (!hasRoot()) return "{\"ok\":false,\"msg\":\"没有 root 权限\"}";
-            if (outImg == null) return "{\"ok\":false,\"msg\":\"还没有生成镜像\"}";
+            if (out == null) return "{\"ok\":false,\"msg\":\"还没有生成镜像\"}";
             String part = partForSlot(slot);
             if (part.isEmpty()) return "{\"ok\":false,\"msg\":" + q("找不到分区 dtbo" + slot) + "}";
             String backup = "";
             try {
+                requireTargetDevice();
+                checkImageSize(part, out.length);
                 // 先备份目标分区
                 String bakName = "a5p_dtbo_backup_" + System.currentTimeMillis() + ".img";
-                backup = saveToDownload(readPartition(part), bakName);
-                String ddOut = writePartition(part, outImg);
+                backup = saveToDownload(readPartition(part), bakName, BACKUP_DIR);
+                String ddOut = writePartition(part, out);
+                String sha = verifyAfterWrite(part, out);
                 return "{\"ok\":true,\"msg\":" + q(ddOut) + ",\"backup\":" + q(backup)
-                        + ",\"partition\":" + q(part) + ",\"slot\":" + q(slot) + "}";
+                        + ",\"partition\":" + q(part) + ",\"slot\":" + q(slot)
+                        + ",\"sha256\":" + q(sha) + "}";
             } catch (Exception e) {
                 return "{\"ok\":false,\"msg\":" + q("刷入失败：" + e.getMessage())
                         + ",\"backup\":" + q(backup) + "}";
@@ -952,13 +1149,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String listBackups() {
             if (!hasRoot()) return "{\"ok\":false,\"msg\":\"需要 root 才能读取备份\"}";
-            String[] r = sh("ls -1 /sdcard/Download/ 2>/dev/null | grep '^a5p_dtbo_backup_' | sort -r | head -12");
+            String[] r = sh("ls -1 '" + BACKUP_DIR + "/' 2>/dev/null | grep -E '^a5p_dtbo_backup_[0-9]+\\.img$' | sort -r | head -12");
             StringBuilder sb = new StringBuilder("{\"ok\":true,\"items\":[");
             boolean first = true;
             for (String line : r[1].split("\n")) {
                 String name = line.trim();
-                if (name.isEmpty()) continue;
-                String szOut = sh("stat -c %s '/sdcard/Download/" + name + "' 2>/dev/null")[1].trim();
+                if (!validBackupName(name)) continue;
+                String szOut = sh("stat -c %s '" + BACKUP_DIR + "/" + name + "' 2>/dev/null")[1].trim();
                 long sz = 0;
                 try { sz = Long.parseLong(szOut); } catch (Exception ignored) {}
                 if (!first) sb.append(',');
@@ -971,17 +1168,39 @@ public class MainActivity extends Activity {
 
         /** 从备份恢复 */
         @JavascriptInterface
-        public String restore(String name) {
+        public void restore(final String name, final String slot) {
+            if (!opBusy.compareAndSet(false, true)) {
+                js("restoreResult", BUSY_JSON);
+                return;
+            }
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        js("restoreResult", restoreInternal(name, slot));
+                    } finally {
+                        opBusy.set(false);
+                    }
+                }
+            }).start();
+        }
+
+        private String restoreInternal(String name, String slot) {
             if (!hasRoot()) return "{\"ok\":false,\"msg\":\"没有 root 权限\"}";
-            String part = detectPartition();
-            if (part.isEmpty()) return "{\"ok\":false,\"msg\":\"找不到 dtbo 分区\"}";
+            if (!validBackupName(name))
+                return "{\"ok\":false,\"msg\":\"非法备份文件名\"}";
+            String part = partForSlot(slot);
+            if (part.isEmpty()) return "{\"ok\":false,\"msg\":" + q("找不到分区 dtbo" + slot) + "}";
             try {
-                String path = "/sdcard/Download/" + name;
+                requireTargetDevice();
+                String path = BACKUP_DIR + "/" + name;
                 byte[] b = readFileViaSu(path);
                 if (!DtboTool.looksLikeDtbo(b))
                     return "{\"ok\":false,\"msg\":\"该备份不是有效的 DTBO 镜像\"}";
+                checkImageSize(part, b.length);
                 String ddOut = writePartition(part, b);
-                return "{\"ok\":true,\"msg\":" + q(ddOut) + ",\"size\":" + b.length + "}";
+                String sha = verifyAfterWrite(part, b);
+                return "{\"ok\":true,\"msg\":" + q(ddOut) + ",\"size\":" + b.length
+                        + ",\"slot\":" + q(slot) + ",\"sha256\":" + q(sha) + "}";
             } catch (Exception e) {
                 return "{\"ok\":false,\"msg\":" + q("恢复失败：" + e.getMessage()) + "}";
             }
@@ -1067,6 +1286,31 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             js("pickResult", "{\"ok\":false,\"msg\":" + q("读取失败：" + e.getMessage()) + "}");
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && "mht_ota".equals(intent.getStringExtra("from"))) {
+            otaFromMht = true;
+            otaHintShown = false;
+            if (web != null) {
+                otaHintShown = true;
+                js("otaHint", otaHintJson());
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            try { web.removeJavascriptInterface("AB"); } catch (Exception ignored) {}
+            try { web.stopLoading(); } catch (Exception ignored) {}
+            try { web.destroy(); } catch (Exception ignored) {}
+            web = null;
+        }
+        super.onDestroy();
     }
 
     @Override

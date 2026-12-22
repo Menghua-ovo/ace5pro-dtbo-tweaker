@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Menghua-ovo Ace 5 Pro DTBO Tweaker</title>
+<title>Ace5Pro dtbo修改工具</title>
 <style>
 :root{
   color-scheme: light;
@@ -93,6 +93,7 @@ header.stuck::after{opacity:1}
 .seg{display:grid;gap:0;background:var(--surface-2);border-radius:10px;padding:3px}
 .seg.s3{grid-template-columns:repeat(3,1fr)}
 .seg.s4{grid-template-columns:repeat(4,1fr)}
+.seg.s2{grid-template-columns:repeat(2,1fr)}
 .seg button{appearance:none;border:0;background:transparent;font-family:inherit;
   font-size:12.5px;font-weight:600;color:var(--text-sec);padding:9px 4px;border-radius:8px;cursor:pointer}
 .seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -113,6 +114,12 @@ header.stuck::after{opacity:1}
   font-family:ui-monospace,Menlo,monospace;color:var(--text);outline:none;-webkit-appearance:none}
 .fld input:focus{border-color:var(--primary);background:#fff}
 .unit{font-size:11px;color:var(--text-muted);margin-left:4px}
+.fld .stepper{flex:0 0 auto;display:flex;align-items:center;gap:5px}
+.stepper .stepbtn{width:30px;height:30px;padding:0;border:0;border-radius:7px;
+  background:var(--surface-2);color:var(--text-sec);font-size:17px;font-weight:600;
+  cursor:pointer;font-family:inherit;line-height:1}
+.stepper .stepbtn:active{background:var(--primary-tint);color:var(--primary-text)}
+.fld .stepper input{flex:0 0 48px;width:48px;text-align:center;padding:7px 2px}
 
 .hzbox{display:flex;gap:8px;margin-top:11px}
 .hzbox input{flex:1;min-width:0;background:var(--surface-2);border:1px solid rgba(0,0,0,.08);
@@ -206,8 +213,8 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
 
 <header>
   <div class="title-wrap">
-    <h1>MH Ace5Pro DTBO</h1>
-    <p>Refresh Rate OC &amp; Charging Mod · PKR110</p>
+    <h1>Ace5Pro dtbo修改工具</h1>
+    <p>一加 Ace 5 Pro · PKR110 · 本地处理</p>
   </div>
   <div class="head-right">
     <div class="pill" id="envPill">检测中</div>
@@ -227,7 +234,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   </div>
   <div class="note" style="background:rgba(224,125,0,.09)">
     <div>本机的 SukiSU / KernelSU 对<b>未授权应用隐藏了 su</b>，读不到分区也刷不进。<br><br>
-    打开 <b>SukiSU 管理器 → 超级用户</b>，找到「MH Ace5Pro DTBO」打开授权，再回来点下面按钮。<br><br>
+    打开 <b>SukiSU 管理器 → 超级用户</b>，找到「Ace5Pro dtbo修改工具」打开授权，再回来点下面按钮。<br><br>
     <b>不想授权也能用</b>：点「本地文件」载入 DTBO → 生成 → 保存，完全不碰 root。</div>
   </div>
   <button class="btn" id="btnRecheck" style="margin-top:10px">重新检测 root</button>
@@ -304,31 +311,35 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
     <div class="hide" id="customBox" style="margin-top:2px">
       <div class="fld">
         <div class="fl"><b>PPS 0–75% 电流</b><small>1000–5000mA，11V×5A=55W 为端口上限</small></div>
-        <input id="ppsA" type="number" inputmode="numeric" value="4500"><span class="unit">mA</span>
+        <input id="ppsA" type="number" min="1000" max="5000" inputmode="numeric" value="4500"><span class="unit">mA</span>
       </div>
       <div class="fld">
         <div class="fl"><b>PPS 75–85% 电流</b><small>进入高 SOC 后的第二段</small></div>
-        <input id="ppsB" type="number" inputmode="numeric" value="3500"><span class="unit">mA</span>
+        <input id="ppsB" type="number" min="1000" max="5000" inputmode="numeric" value="3500"><span class="unit">mA</span>
       </div>
       <div class="fld">
         <div class="fl"><b>PPS 85–90% 电流</b><small>收尾前的小电流段</small></div>
-        <input id="ppsC" type="number" inputmode="numeric" value="3000"><span class="unit">mA</span>
+        <input id="ppsC" type="number" min="1000" max="5000" inputmode="numeric" value="3000"><span class="unit">mA</span>
       </div>
       <div class="fld">
         <div class="fl"><b>PPS 90%+ 电流</b><small>最后的涓流段</small></div>
-        <input id="ppsD" type="number" inputmode="numeric" value="2000"><span class="unit">mA</span>
+        <input id="ppsD" type="number" min="1000" max="5000" inputmode="numeric" value="2000"><span class="unit">mA</span>
       </div>
       <div class="fld">
         <div class="fl"><b>恒压转折点</b><small>4200–4520mV，越高越接近满压、末段越慢</small></div>
-        <input id="knee" type="number" inputmode="numeric" value="4470"><span class="unit">mV</span>
+        <input id="knee" type="number" min="4200" max="4520" inputmode="numeric" value="4470"><span class="unit">mV</span>
       </div>
       <div class="fld">
         <div class="fl"><b>终止电压</b><small>4400–4550mV，阶梯最后一级的目标电压</small></div>
-        <input id="term" type="number" inputmode="numeric" value="4500"><span class="unit">mV</span>
+        <input id="term" type="number" min="4400" max="4550" inputmode="numeric" value="4500"><span class="unit">mV</span>
       </div>
       <div class="fld">
-        <div class="fl"><b>温控门槛偏移</b><small>−4 ~ +4℃，只挪降流门槛不改电流；+ 更晚降速但更热</small></div>
-        <input id="tempOffset" type="number" inputmode="numeric" value="0"><span class="unit">℃</span>
+        <div class="fl"><b>温控门槛偏移</b><small>−4 ~ +4℃，只挪降流门槛不改电流；+ 更晚降速但更热<br>配合梦华 Ace 5 Pro 工具箱使用时，建议保持 0℃，由模块统一做闭环温控。</small></div>
+        <div class="stepper">
+          <button type="button" class="stepbtn" id="tempMinus" aria-label="降低 1℃">−</button>
+          <input id="tempOffset" type="text" value="0" readonly>
+          <button type="button" class="stepbtn" id="tempPlus" aria-label="提高 1℃">+</button>
+        </div><span class="unit">℃</span>
       </div>
       <div class="opt" style="border-bottom:0;padding-top:12px">
         <div class="txt"><b>同时自定义 SVC</b><small>SuperVOOC 私有协议，0–50% 那段原厂是 9.1A</small></div>
@@ -337,15 +348,15 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
       <div class="dim off" id="svcBox">
         <div class="fld">
           <div class="fl"><b>SVC 50–75% 起手</b><small>0.5–9.1A；超过 6.5A 会明显发热</small></div>
-          <input id="svcA" type="number" inputmode="numeric" value="50"><span class="unit">×0.1A</span>
+          <input id="svcA" type="number" min="5" max="91" inputmode="numeric" value="50"><span class="unit">×0.1A</span>
         </div>
         <div class="fld">
           <div class="fl"><b>SVC 75–85% 起手</b><small>这一段原厂约 3.5A</small></div>
-          <input id="svcB" type="number" inputmode="numeric" value="38"><span class="unit">×0.1A</span>
+          <input id="svcB" type="number" min="5" max="91" inputmode="numeric" value="38"><span class="unit">×0.1A</span>
         </div>
         <div class="fld">
           <div class="fl"><b>SVC 85–90% 起手</b><small>收尾段，建议不要太高</small></div>
-          <input id="svcC" type="number" inputmode="numeric" value="25"><span class="unit">×0.1A</span>
+          <input id="svcC" type="number" min="5" max="91" inputmode="numeric" value="25"><span class="unit">×0.1A</span>
         </div>
       </div>
     </div>
@@ -360,10 +371,23 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
         <div>握手时按这个顺序尝试。默认 <b>SVC → PD → PPS → UFCS</b>，改动后握手表也会同步重排。</div>
       </div>
     </div>
+
+    <div style="margin-top:14px">
+      <div class="card-head" style="margin-bottom:8px">
+        <div class="card-title" style="font-size:12.5px">协议上限开关</div>
+      </div>
+      <div class="opt" style="border-bottom:0;padding-top:4px">
+        <div class="txt"><b>放开 PPS 5A</b><small>写入 curr_max_ma=5000、协议声明 55W 与第三方阶梯</small></div>
+        <div class="chk on" id="pps5AChk"></div>
+      </div>
+      <div class="opt" style="border-bottom:0;padding-top:4px">
+        <div class="txt"><b>放开 UFCS 7A</b><small>写入 ufcs_ibat_over_third=7500 与公版第三方阶梯</small></div>
+        <div class="chk on" id="ufcs7AChk"></div>
+      </div>
+    </div>
   </div>
 </div>
 
-<!--#[FULL]-->
 <!-- ④ 刷新率超频 -->
 <div class="card" id="ocCard">
   <div class="card-head">
@@ -375,7 +399,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
       <span>当前镜像原生档</span><b id="hzNow">载入镜像后显示</b>
     </div>
     <div class="hzbox">
-      <input id="hzInput" type="text" inputmode="numeric" placeholder="例如 124,130,144（升序填写）" value="">
+      <input id="hzInput" type="text" placeholder="例如 124,130,144（升序填写）" value="">
     </div>
     <div class="note" style="margin-top:8px" id="hzHint">
       <div>用英文逗号分隔，范围 30–200。<b>144 是这块屏的实用上限</b>，再高面板不一定支持。</div>
@@ -392,13 +416,16 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   </div>
 </div>
 
-<!--#[/FULL]-->
 
 <!-- ⑤ 备份与恢复 -->
 <div class="card">
   <div class="card-head">
     <div class="card-title"><span class="no">5</span>备份与恢复</div>
     <div class="card-sub" id="bakHint">刷入前自动备份</div>
+  </div>
+  <div class="seg s2" id="segTarget" style="margin-bottom:10px">
+    <button type="button" data-slot="_a" class="on">刷入 / 恢复 A 槽</button>
+    <button type="button" data-slot="_b">刷入 / 恢复 B 槽</button>
   </div>
   <button class="btn ghost" id="btnListBak">读取备份列表</button>
   <div id="bakList" style="margin-top:9px"></div>
@@ -438,14 +465,15 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
     <span class="fold-arrow">&#8250;</span>
   </button>
   <div class="hide helpbody" id="helpAvb">
+      <p class="hi"><b>红线警告：刷入修改版 DTBO 后严禁回锁 Bootloader</b><br>回锁后 Bootloader 会重新执行严格 AVB hash 校验，因 hash 不匹配直接变砖。</p>
       <p><b>分区结构</b><br><code>[header][entry table][FDT blobs][gap][vbmeta][AVB footer]</code></p>
       <p><b>为什么会卡启动</b><br>原厂 vbmeta 固定在 <code>0x22F000</code>。改动后数据变长会把这个位置覆盖掉，magic 从 <code>AVB0</code> 变成 FDT 数据，bootloader 解析不到 vbmeta 就卡住。</p>
       <p><b>本工具做的事</b><br>
       ① 把 vbmeta 搬到 <code>align_up(total, 4096)</code><br>
       ② 同步 footer 的 <code>original_image_size</code> 和 <code>vbmeta_offset</code><br>
       ③ 旧位置只在 <code>&gt;= total</code> 时才清零</p>
-      <p><b>hash 不匹配要紧吗</b><br>不要紧。AVB 的 hash 由原厂 RSA-4096 私钥签名，改不了。但 bootloader 卡的是 <b>vbmeta 结构能不能解析</b>，不是 hash 对不对。实测 hash 不匹配照样 <code>verifiedbootstate=green</code> 正常开机。</p>
-      <p class="hi">所以不需要安装任何「禁用 AVB」模块。前提是 bootloader 只校验 vbmeta 结构；如果某机型真的比对 dtbo hash，那就只能走禁用模块那条路。</p>
+      <p><b>hash 不匹配要紧吗</b><br>在<b>解锁态 Bootloader</b> 下不要紧：<code>libavb</code> 允许 <code>ERROR_VERIFICATION</code>（hash 不匹配）但拒绝 <code>ERROR_INVALID_METADATA</code>（<code>AVB0</code> 损坏）。用户态看到的 <code>verifiedbootstate=green</code> / <code>flash.locked=1</code> 是 Root 隐藏模块伪造的，不是真实 Bootloader 状态。</p>
+      <p class="hi">所以解锁态下不需要安装任何「禁用 AVB」模块；但<b>刷入修改版 DTBO 后严禁回锁 Bootloader</b>，否则会因 hash 校验失败变砖。</p>
   </div>
 </div>
 
@@ -454,6 +482,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
     <div class="wtitle">开始之前</div>
     <div class="wbody">
       <p>刷写 DTBO 有风险，<b>请先确认有 fastboot 环境可回退</b>。</p>
+      <p style="color:var(--red);font-weight:700">刷入修改版 DTBO 后严禁回锁 Bootloader，否则会因 AVB hash 校验失败直接变砖。</p>
       <p>程序会改写 dtbo 分区。刷入前自动备份到 <code>Download/dtbo_backups/</code>，出问题可用「备份与恢复」还原。</p>
       <p>需要 root 权限（仅用于读写 dtbo 分区）。没有 root 也能用：载入镜像 → 生成 → 保存。</p>
       <p>改充电策略可能加速电池老化，请自行评估。</p>
@@ -471,7 +500,6 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   <button class="btn ghost" id="btnSave" disabled>保存</button>
 </div>
 
-<script src="variant.js"></script>
 <script>
 "use strict";
 window.onerror = function(m, s, l, c, e){
@@ -501,7 +529,7 @@ var PRESET = {
 var state = {
   hasImage:false, srcName:"", info:null,
   curSlot:"", targetSlot:"", dtb:"both",
-  charge:true, preset:"aggressive", svcOn:false, customOpen:false,
+  charge:true, pps5A:true, ufcs7A:true, preset:"aggressive", svcOn:false, customOpen:false,
   protocolOrder:[4,1,2,3],
   oc:false, hz:"",
   generated:false, busy:false
@@ -538,13 +566,17 @@ function log(m){
   el.textContent += "["+new Date().toTimeString().slice(0,8)+"] "+m+"\n";
   el.scrollTop = el.scrollHeight;
 }
+function logTop(m){
+  var el=$("log");
+  el.textContent = "["+new Date().toTimeString().slice(0,8)+"] "+m+"\n" + el.textContent;
+  el.scrollTop = 0;
+}
 function fmtSize(n){
   if(n==null||n<0) return "—";
   if(n<1024) return n+" B";
   if(n<1048576) return (n/1024).toFixed(1)+" KB";
   return (n/1048576).toFixed(2)+" MB";
 }
-/*#[FULL]*/
 function parseHzList(s){
   var out=[];
   (s||"").split(",").forEach(function(x){
@@ -554,7 +586,6 @@ function parseHzList(s){
   out.sort(function(a,b){return a-b;});
   return out;
 }
-/*#[/FULL]*/
 function kv(k,v,cls){ return '<div class="kv"><span>'+k+'</span><b class="'+(cls||'')+'">'+v+'</b></div>'; }
 
 function setEnv(json){
@@ -566,14 +597,17 @@ function setEnv(json){
   $("rootWarn").style.display = e.root ? "none" : "block";
   if(e.slot){
     if(!state.curSlot) state.curSlot=e.slot;
-    if(!state.targetSlot) state.targetSlot=e.slot;
   }
+  if(!state.targetSlot) state.targetSlot=e.slot||"_a";
   refreshSlotLabels();
   return e;
 }
 function refreshSlotLabels(){
   $("btnSlotA").textContent = "A 槽" + (state.curSlot==="_a"?" ✓":"");
   $("btnSlotB").textContent = "B 槽" + (state.curSlot==="_b"?" ✓":"");
+  document.querySelectorAll('#segTarget button').forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-slot")===state.targetSlot);
+  });
   var s=(state.targetSlot||"_a").replace("_","").toUpperCase();
   $("btnFlash").textContent = "刷入 "+s;
   renderStat();
@@ -600,17 +634,13 @@ function renderInfo(info){
   renderStat();
 }
 function renderStat(){
-  /*#[FULL]*/
   var hzList=parseHzList(state.hz);
-  /*#[/FULL]*/
   var h="";
   h+=kv("来源",state.srcName||"—","");
   h+=kv("目标 DTB",state.dtb==="both"?"双改":(state.dtb==="d0"?"仅 DTB0":"仅 DTB1"),"");
   h+=kv("充电",state.charge?(PRESET[state.preset]?PRESET[state.preset].label:state.preset):"不修改",state.charge?"ok":"");
-  /*#[FULL]*/
   h+=kv("超频",state.oc?(hzList.length?hzList.join("/")+" Hz":"未填档位"):"不修改",
          state.oc?(hzList.length?"ok":"bad"):"");
-  /*#[/FULL]*/
   h+=kv("刷入目标",(state.targetSlot||"—").replace("_","").toUpperCase()+" 槽","");
   h+=kv("生成状态",state.generated?"已生成":"未生成",state.generated?"ok":"warn");
   $("statList").innerHTML=h;
@@ -639,9 +669,7 @@ function doAnalyze(){
   if(!o.ok){ toast(o.msg); log("解析失败："+o.msg); renderInfo(null); resetGenerated(); return; }
   log("解析完成：total="+o.total+"  子镜像="+o.entries+"  vbmeta="+(o.avbValid?"完好":"被覆盖"));
   renderInfo(o);
-/*#[FULL]*/
   renderHzNow();
-/*#[/FULL]*/
   resetGenerated();
 }
 
@@ -658,15 +686,7 @@ function doExtract(slot){
   if(state.busy) return;
   busy(true,"提取中…");
   log("正在提取 dtbo"+slot+"…");
-  var o=JSON.parse(AB.extract(slot));
-  busy(false);
-  if(!o.ok){ toast(o.msg); log("失败："+o.msg); return; }
-  state.hasImage=true;
-  state.curSlot=o.slot;
-  state.srcName="本机 "+o.slot.replace("_","").toUpperCase()+" 槽";
-  $("srcTag").textContent=state.srcName;
-  log("提取成功 "+fmtSize(o.size)+"  ← "+o.partition);
-  doAnalyze();
+  AB.extract(slot);
 }
 $("btnSlotA").addEventListener("click",function(){ doExtract("_a"); });
 $("btnSlotB").addEventListener("click",function(){ doExtract("_b"); });
@@ -680,7 +700,24 @@ $("btnOta").addEventListener("click",function(){
 
 window.__cb = function(fn,data){
   var o=(typeof data==="string")?JSON.parse(data):data;
-  if(fn==="pickResult"){
+  if(fn==="extractResult"){
+    busy(false);
+    if(!o.ok){ toast(o.msg); log("失败："+o.msg); return; }
+    state.hasImage=true;
+    state.curSlot=o.slot;
+    state.srcName="本机 "+o.slot.replace("_","").toUpperCase()+" 槽";
+    $("srcTag").textContent=state.srcName;
+    log("提取成功 "+fmtSize(o.size)+"  ← "+o.partition);
+    doAnalyze();
+  } else if(fn==="buildResult"){
+    handleBuildResult(o);
+  } else if(fn==="flashResult"){
+    handleFlashResult(o);
+  } else if(fn==="restoreResult"){
+    handleRestoreResult(o);
+  } else if(fn==="otaHint"){
+    if(o.msg){ logTop(o.msg); toast(o.msg); }
+  } else if(fn==="pickResult"){
     if(!o.ok){ toast(o.msg); return; }
     state.hasImage=true;
     state.srcName="本地文件";
@@ -756,6 +793,40 @@ $("svcChk").addEventListener("click",function(){
 ["ppsA","ppsB","ppsC","ppsD","knee","term","tempOffset","svcA","svcB","svcC"].forEach(function(id){
   var el=$(id); if(el) el.addEventListener("input", resetGenerated);
 });
+$("pps5AChk").addEventListener("click",function(){
+  state.pps5A=!state.pps5A;
+  $("pps5AChk").classList.toggle("on",state.pps5A);
+  resetGenerated();
+});
+$("ufcs7AChk").addEventListener("click",function(){
+  state.ufcs7A=!state.ufcs7A;
+  $("ufcs7AChk").classList.toggle("on",state.ufcs7A);
+  resetGenerated();
+});
+function setTempOffset(v){
+  v=Math.max(-4,Math.min(4,v));
+  $("tempOffset").value=String(v);
+  if(state.preset!=="custom"){
+    state.preset="custom";
+    state.customOpen=true;
+    syncPreset();
+  } else resetGenerated();
+}
+$("tempMinus").addEventListener("click",function(){
+  setTempOffset((parseInt($("tempOffset").value,10)||0)-1);
+});
+$("tempPlus").addEventListener("click",function(){
+  setTempOffset((parseInt($("tempOffset").value,10)||0)+1);
+});
+document.querySelectorAll('#segTarget button').forEach(function(b){
+  b.addEventListener("click",function(){
+    if(state.busy) return;
+    var s=b.getAttribute("data-slot");
+    if(s!=="_a"&&s!=="_b") return;
+    state.targetSlot=s;
+    refreshSlotLabels();
+  });
+});
 
 function renderProto(){
   var box=$("protoChips");
@@ -774,8 +845,7 @@ function renderProto(){
   });
 }
 
-/*#[FULL]*/
-/* ===== 超频 UI：以下整段在充电版中剥离 ===== */
+/* ===== 超频 UI ===== */
 function syncOc(){
   $("ocChk").classList.toggle("on",state.oc);
   $("ocBody").classList.toggle("off",!state.oc);
@@ -783,7 +853,7 @@ function syncOc(){
 }
 $("ocChk").addEventListener("click",function(){ state.oc=!state.oc; syncOc(); });
 
-/* 按原生档百分比生成快捷（基准取镜像最高档） */
+/* 按原生档百分比生成快捷（基准固定 120Hz，不随已超频镜像漂移） */
 var OC_BASE = 120;
 function renderHzChips(){
   var pct=[["105%",105],["110%",110],["115%",115],["120%",120],["125%",125],["130%",130]];
@@ -824,49 +894,54 @@ function renderHzNow(){
   if(!list.length){ $("hzNow").textContent="未识别"; return; }
   $("hzNow").textContent = list.join(" / ") + " Hz";
   var mx = Math.max.apply(null, list);
-  OC_BASE = mx > 0 ? mx : 120;
   $("hzHint").innerHTML = '<div>当前最高 <b>'+mx+' Hz</b>。用英文逗号分隔，范围 30–200。<br>'+
     '新档位会从最高档派生，并补齐 ADFR 切档命令。<b>建议先只加一个 144 试</b>。</div>';
   renderHzChips();
 }
-/* 构建变体：normalize 只在完整版有意义 */
-function applyVariant(){
-  var v = (typeof APP_VARIANT !== "undefined") ? APP_VARIANT : "full";
-  if (v === "chargeonly"){
-    var c = $("ocCard");
-    if (c) c.style.display = "none";
-    state.oc = false;
-  }
-}
 $("hzInput").addEventListener("input",function(){ state.hz=this.value; resetGenerated(); });
-/*#[/FULL]*/
 
 function renderBackups(list){
   var box=$("bakList");
+  while(box.firstChild) box.removeChild(box.firstChild);
   if(!list.length){
-    box.innerHTML='<div class="kv"><span>还没有备份</span><b>—</b></div>';
+    var empty=document.createElement('div');
+    empty.className='kv';
+    var es=document.createElement('span'); es.textContent='还没有备份';
+    var eb=document.createElement('b'); eb.textContent='—';
+    empty.appendChild(es); empty.appendChild(eb);
+    box.appendChild(empty);
     $("bakHint").textContent="暂无备份"; return;
   }
   $("bakHint").textContent="共 "+list.length+" 份";
-  box.innerHTML=list.map(function(it){
-    var ts=(it.name.match(/_(\d+)\.img$/)||[])[1];
-    var when=ts?new Date(parseInt(ts,10)).toLocaleString():it.name;
-    return '<div class="bakitem"><div class="info"><b>'+it.name+'</b><small>'+when+
-      ' · '+fmtSize(it.size)+'</small></div><button data-bak="'+it.name+'">恢复</button></div>';
-  }).join("");
-  box.querySelectorAll('button[data-bak]').forEach(function(b){
-    b.addEventListener("click",function(){
-      var name=b.getAttribute("data-bak");
-      if(!confirm("将把这个备份写回 dtbo 分区，覆盖当前内容。\n\n"+name+"\n\n确定恢复？")) return;
+  list.forEach(function(it){
+    var name=String((it&&it.name!=null)?it.name:"");
+    var ts=(name.match(/_(\d+)\.img$/)||[])[1];
+    var when=ts?new Date(parseInt(ts,10)).toLocaleString():name;
+    var row=document.createElement('div'); row.className='bakitem';
+    var info=document.createElement('div'); info.className='info';
+    var b=document.createElement('b'); b.textContent=name;
+    var small=document.createElement('small');
+    small.textContent=when+' · '+fmtSize(it?it.size:0);
+    info.appendChild(b); info.appendChild(small);
+    var btn=document.createElement('button'); btn.type='button'; btn.textContent='恢复';
+    btn.addEventListener("click",function(){
+      if(state.busy) return;
+      var ts=(state.targetSlot||"_a").replace("_","").toUpperCase();
+      if(!confirm("将把这个备份写回 "+ts+" 槽 dtbo 分区，覆盖当前内容。\n\n"+name+"\n\n确定恢复？")) return;
       busy(true,"恢复中…");
       log("正在恢复备份："+name);
-      var o=JSON.parse(AB.restore(name));
-      busy(false);
-      if(!o.ok){ toast(o.msg); log("恢复失败："+o.msg); return; }
-      log("恢复完成 "+fmtSize(o.size)+"，请重启生效");
-      toast("恢复成功，请重启");
+      AB.restore(name, state.targetSlot||"_a");
     });
+    row.appendChild(info); row.appendChild(btn);
+    box.appendChild(row);
   });
+}
+function handleRestoreResult(o){
+  busy(false);
+  if(!o.ok){ toast(o.msg); log("恢复失败："+o.msg); return; }
+  log("恢复完成 "+fmtSize(o.size)+"（"+o.slot+" 槽），请重启生效");
+  if(o.sha256) log("回读校验 SHA-256：" + String(o.sha256).slice(0,16) + "…");
+  toast("恢复成功，请重启");
 }
 $("btnListBak").addEventListener("click",function(){
   if(state.busy) return;
@@ -877,22 +952,67 @@ $("btnListBak").addEventListener("click",function(){
   renderBackups(o.items||[]);
 });
 
+function validateChargeInputs(){
+  var rules=[
+    ["ppsA",1000,5000,"PPS 0–75% 电流"],
+    ["ppsB",1000,5000,"PPS 75–85% 电流"],
+    ["ppsC",1000,5000,"PPS 85–90% 电流"],
+    ["ppsD",1000,5000,"PPS 90%+ 电流"],
+    ["knee",4200,4520,"恒压转折点"],
+    ["term",4400,4550,"终止电压"],
+    ["tempOffset",-4,4,"温控门槛偏移"],
+    ["svcA",5,91,"SVC 50–75% 起手"],
+    ["svcB",5,91,"SVC 75–85% 起手"],
+    ["svcC",5,91,"SVC 85–90% 起手"]
+  ];
+  for(var i=0;i<rules.length;i++){
+    var r=rules[i], el=$(r[0]); if(!el) continue;
+    var raw=(el.value||"").trim();
+    var v=parseInt(raw,10);
+    if(raw===""||isNaN(v)||v<r[1]||v>r[2])
+      return r[3]+" 必须在 "+r[1]+"–"+r[2]+" 之间";
+  }
+  var knee=parseInt($("knee").value,10);
+  var term=parseInt($("term").value,10);
+  if(!isNaN(knee)&&!isNaN(term)&&knee>term)
+    return "恒压转折点不能高于终止电压";
+  return "";
+}
+
+function validateHzInput(){
+  if(!state.oc) return "";
+  var s=(state.hz||"").trim();
+  if(!s) return "请填写刷新率档位，如 144";
+  var parts=s.split(",");
+  for(var i=0;i<parts.length;i++){
+    var t=parts[i].trim();
+    if(!t) continue;
+    var v=parseInt(t,10);
+    if(isNaN(v)||String(v)!==t||v<30||v>200)
+      return "刷新率必须是 30–200 的整数："+t;
+  }
+  return "";
+}
+
 $("btnBuild").addEventListener("click",function(){
   if(state.busy) return;
   if(!state.hasImage){ toast("请先提取或选择镜像"); return; }
-  /*#[FULL]*/
+  if(state.charge){
+    var cerr=validateChargeInputs();
+    if(cerr){ toast(cerr); log("参数校验失败："+cerr); return; }
+  }
   var hzList=parseHzList(state.hz);
   if(!state.charge && !state.oc){ toast("请至少选择一项改动"); return; }
   if(state.oc && !hzList.length){ toast("请填写刷新率档位，如 144"); return; }
-  /*#[/FULL]*/
-  /*#[CHARGE]*/
-  if(!state.charge){ toast("请先开启充电策略"); return; }
-  /*#[/CHARGE]*/
+  if(state.oc){
+    var herr=validateHzInput();
+    if(herr){ toast(herr); log("参数校验失败："+herr); return; }
+  }
 
   var opts={
     charge: state.charge?"on":"none",
     preset: state.preset,
-    pps5A: true, ufcs7A: true,
+    pps5A: state.pps5A, ufcs7A: state.ufcs7A,
     ppsA: parseInt($("ppsA").value,10)||4500,
     ppsB: parseInt($("ppsB").value,10)||3500,
     ppsC: parseInt($("ppsC").value,10)||3000,
@@ -907,53 +1027,40 @@ $("btnBuild").addEventListener("click",function(){
     dtb0: state.dtb!=="d1",
     dtb1: state.dtb!=="d0",
     protocolOrder: state.protocolOrder.join(","),
-    /*#[FULL]*/
     oc: state.oc,
     hz: hzList
-    /*#[/FULL]*/
-    /*#[CHARGE]*/
-    oc: false,
-    hz: []
-    /*#[/CHARGE]*/
   };
 
   busy(true,"生成中…");
-  /*#[FULL]*/
   log("开始生成：策略="+(PRESET[state.preset]||{}).label+
       "  DTB="+(state.dtb==="both"?"双改":state.dtb.toUpperCase())+
       (state.oc?"  超频="+hzList.join("/"):"  超频=关"));
-  /*#[/FULL]*/
-  /*#[CHARGE]*/
-  log("开始生成：策略="+(PRESET[state.preset]||{}).label+
-      "  DTB="+(state.dtb==="both"?"双改":state.dtb.toUpperCase())+"  DTB模式");
-  /*#[/CHARGE]*/
-  var o=JSON.parse(AB.build(JSON.stringify(opts)));
+  AB.build(JSON.stringify(opts));
+});
+
+function handleBuildResult(o){
   busy(false);
   if(!o.ok){ toast(o.msg); log("生成失败："+o.msg); return; }
   state.generated=true;
   $("btnFlash").disabled=false;
   $("btnSave").disabled=false;
   $("genState").textContent="已生成";
-  log("改动 "+o.changed+" 处"+(o.rebuilt?"（重建 FDT）":"（就地补丁，大小不变）"));
-/*#[FULL]*/
+  log("改动 "+o.changed+" 处（已重建 FDT）");
   if(o.ocAdded||o.ocUpdated) log("超频：新增 "+o.ocAdded+" 档，更新 "+o.ocUpdated+" 档");
-/*#[/FULL]*/
   log("DTBO total="+o.total+"  镜像 "+fmtSize(o.size));
   if(o.avbFixed) log("vbmeta 已重摆位到 0x"+o.avbNewOff.toString(16).toUpperCase());
   log("AVB 有效="+o.avbValid);
   if(o.savedTo) log("已自动保存：" + o.savedTo);
-  /*#[FULL]*/
   if(o.ocSkipped) log("跳过 " + o.ocSkipped + " 个已存在的档位（未重复创建）");
   if(o.hzAfter){
     log("重启后刷新率档位：" + o.hzAfter);
     toast("重启后可选：" + o.hzAfter + " Hz");
   }
-  /*#[/FULL]*/
   renderStat();
   log("");
   log("★ 生成完成。刷入后请点击右上角的 ⏻ 重启按钮重启手机，改动才会生效。");
   toast("生成完成，刷入后点右上角 ⏻ 重启");
-});
+}
 
 $("btnFlash").addEventListener("click",function(){
   if(state.busy||!state.generated) return;
@@ -962,15 +1069,19 @@ $("btnFlash").addEventListener("click",function(){
                "刷入前会自动备份当前分区。\n刷完需要重启生效，确定继续？")) return;
   busy(true,"刷入中…");
   log("正在刷入 dtbo"+state.targetSlot+"…");
-  var o=JSON.parse(AB.flash(state.targetSlot));
+  AB.flash(state.targetSlot);
+});
+
+function handleFlashResult(o){
   busy(false);
   if(!o.ok){ toast(o.msg); log("刷入失败："+o.msg); return; }
   log("刷入完成："+o.msg);
   log("备份已存于："+o.backup);
+  if(o.sha256) log("回读校验 SHA-256：" + String(o.sha256).slice(0,16) + "…");
   log("");
   log("★ 请点击右上角的 ⏻ 重启按钮重启手机，DTBO 才会生效。");
   toast("刷入成功，请点右上角 ⏻ 重启");
-});
+}
 $("btnSave").addEventListener("click",function(){
   if(state.busy||!state.generated) return;
   AB.saveAs();
@@ -989,10 +1100,7 @@ $("btnReboot").addEventListener("click",function(){
     },{passive:true});
   }
   renderInfo(null); renderStat(); syncPreset(); renderProto(); refreshSlotLabels();
-/*#[FULL]*/
   renderHzChips();
-  applyVariant();
-/*#[/FULL]*/
   try{
     var e=AB.env(); setEnv(e);
     var env=JSON.parse(e);

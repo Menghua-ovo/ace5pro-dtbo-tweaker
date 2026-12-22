@@ -91,6 +91,8 @@ public class PayloadParser {
     public static class Partition {
         public String name = "";
         public long size;
+        /** new_partition_info 里的 hash（SHA-256），提取后强制校验 */
+        public byte[] hash;
         public List<Operation> ops = new ArrayList<>();
 
         /** 输出镜像需要的总块数（取所有 extent 的最大结束块） */
@@ -156,10 +158,17 @@ public class PayloadParser {
         public void readFully(long pos, byte[] buf, int off, int len) throws IOException {
             java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(buf, off, len);
             long p = pos;
+            int zeroReads = 0;
             while (bb.hasRemaining()) {
                 int n = ch.read(bb, p);
                 if (n < 0) throw new IOException("读取超出文件末尾");
-                if (n == 0) break;
+                if (n == 0) {
+                    // FileChannel 偶尔返回 0，不能静默截断；有限重试后明确报错
+                    if (++zeroReads > 1024) throw new IOException("读取通道无进展 @" + p);
+                    Thread.yield();
+                    continue;
+                }
+                zeroReads = 0;
                 p += n;
             }
         }
@@ -258,14 +267,18 @@ public class PayloadParser {
     /** manifest 里 partitions = 13 */
     public static List<Partition> parseManifest(byte[] m) throws IOException {
         List<Partition> out = new ArrayList<>();
+        long blockSize = 0;
         Pb pb = new Pb(m, 0, m.length);
         while (pb.hasMore()) {
             long tag = pb.varint();
             int field = (int) (tag >>> 3);
             int wire = (int) (tag & 7);
             if (field == 13 && wire == 2) out.add(parsePartition(pb.bytes()));
+            else if (field == 3 && wire == 0) blockSize = pb.varint();
             else pb.skip(wire);
         }
+        if (blockSize != 0 && blockSize != BLOCK)
+            throw new IOException("manifest block_size 非法: " + blockSize + "（仅支持 4096）");
         return out;
     }
 
@@ -280,7 +293,7 @@ public class PayloadParser {
             if (field == 1 && wire == 2) {
                 p.name = new String(pb.bytes(), java.nio.charset.StandardCharsets.UTF_8);
             } else if (field == 2 && wire == 2) {
-                p.size = parsePartitionInfoSize(pb.bytes());
+                parsePartitionInfo(pb.bytes(), p);
             } else if (field == 8 && wire == 2) {
                 p.ops.add(parseOperation(pb.bytes()));
             } else {
@@ -290,18 +303,17 @@ public class PayloadParser {
         return p;
     }
 
-    /** PartitionInfo: size = 1 */
-    private static long parsePartitionInfoSize(byte[] b) throws IOException {
-        long size = 0;
+    /** PartitionInfo: size = 1, hash = 2 */
+    private static void parsePartitionInfo(byte[] b, Partition p) throws IOException {
         Pb pb = new Pb(b, 0, b.length);
         while (pb.hasMore()) {
             long tag = pb.varint();
             int field = (int) (tag >>> 3);
             int wire = (int) (tag & 7);
-            if (field == 1 && wire == 0) size = pb.varint();
+            if (field == 1 && wire == 0) p.size = pb.varint();
+            else if (field == 2 && wire == 2) p.hash = pb.bytes();
             else pb.skip(wire);
         }
-        return size;
     }
 
     /** InstallOperation: type=1, data_offset=2, data_length=3, dst_extents=6 */
@@ -360,6 +372,20 @@ public class PayloadParser {
 
         int done = 0;
         for (Operation op : part.ops) {
+            // 该操作目标 extent 的总字节数（REPLACE / REPLACE_XZ 的解压后长度）
+            long need = 0;
+            for (Extent e : op.dstExtents) {
+                if (e.numBlocks < 0 || e.startBlock < 0)
+                    throw new IOException("dst_extent 非法: start=" + e.startBlock
+                            + " num=" + e.numBlocks);
+                long bytes = e.numBlocks * BLOCK;
+                if (bytes < 0 || need > Long.MAX_VALUE - bytes)
+                    throw new IOException("dst_extent 长度溢出");
+                need += bytes;
+            }
+            if (need > capacity)
+                throw new IOException("dst_extents 超过分区容量: " + need + " > " + capacity);
+
             // 取操作数据
             byte[] raw = null;
             if (op.dataLength > 0) {
@@ -381,10 +407,10 @@ public class PayloadParser {
                     plain = raw;
                     break;
                 case OP_REPLACE_XZ:
-                    plain = Xz.decompress(raw);
+                    plain = Xz.decompress(raw, need);
                     break;
                 case OP_REPLACE_BZ:
-                    plain = Bz2.decompress(raw);
+                    plain = Bz2.decompress(raw, need);
                     break;
                 case OP_ZERO:
                 case OP_DISCARD:
@@ -394,6 +420,10 @@ public class PayloadParser {
                     throw new IOException("不支持的操作 " + opName(op.type)
                             + "（这是增量包，请用全量 OTA 包）");
             }
+            if ((op.type == OP_REPLACE || op.type == OP_REPLACE_XZ || op.type == OP_REPLACE_BZ)
+                    && plain.length < need)
+                throw new IOException("操作数据长度不足: " + opName(op.type)
+                        + " 需要 " + need + " B，实际 " + plain.length + " B");
 
             // 按 dst_extents 写入输出
             int srcPos = 0;
@@ -416,12 +446,27 @@ public class PayloadParser {
         }
 
         // 按 manifest 声明的精确大小返回
+        byte[] result;
         if (part.size > 0 && part.size <= img.length) {
-            byte[] r = new byte[(int) part.size];
-            System.arraycopy(img, 0, r, 0, (int) part.size);
-            return r;
+            result = new byte[(int) part.size];
+            System.arraycopy(img, 0, result, 0, (int) part.size);
+        } else {
+            result = img;
         }
-        return img;
+        if (part.hash != null && part.hash.length > 0) {
+            byte[] got = sha256(result);
+            if (part.hash.length != got.length || !java.util.Arrays.equals(part.hash, got))
+                throw new IOException("分区 " + part.name + " SHA-256 校验失败（manifest hash 不匹配）");
+        }
+        return result;
+    }
+
+    private static byte[] sha256(byte[] data) throws IOException {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256").digest(data);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException("系统不支持 SHA-256");
+        }
     }
 
     // ------------------------------------------------------------ 字节工具
@@ -442,7 +487,7 @@ public class PayloadParser {
     // -------------------------------------------------------------- 解压
 
     static final class Xz {
-        static byte[] decompress(byte[] in) throws IOException {
+        static byte[] decompress(byte[] in, long maxBytes) throws IOException {
             if (in.length == 0) return new byte[0];
             try {
                 Class<?> c = Class.forName("org.tukaani.xz.XZInputStream");
@@ -450,7 +495,7 @@ public class PayloadParser {
                 java.io.InputStream xz = (java.io.InputStream) c
                         .getConstructor(java.io.InputStream.class).newInstance(bin);
                 try {
-                    return drain(xz);
+                    return drain(xz, maxBytes);
                 } finally {
                     try { xz.close(); } catch (Exception ignored) {}
                 }
@@ -465,7 +510,7 @@ public class PayloadParser {
     }
 
     static final class Bz2 {
-        static byte[] decompress(byte[] in) throws IOException {
+        static byte[] decompress(byte[] in, long maxBytes) throws IOException {
             if (in.length == 0) return new byte[0];
             try {
                 Class<?> c = Class.forName(
@@ -475,12 +520,12 @@ public class PayloadParser {
                         .getConstructor(java.io.InputStream.class, boolean.class)
                         .newInstance(bin, true);
                 try {
-                    return drain(bz);
+                    return drain(bz, maxBytes);
                 } finally {
                     try { bz.close(); } catch (Exception ignored) {}
                 }
             } catch (ClassNotFoundException e) {
-                throw new IOException("缺少 BZ2 解压库（commons-compress）");
+                throw new IOException("缺少 BZ2 解压库（commons-compress-bzip2-lite）");
             } catch (IOException e) {
                 throw e;
             } catch (Exception e) {
@@ -489,11 +534,17 @@ public class PayloadParser {
         }
     }
 
-    private static byte[] drain(java.io.InputStream in) throws IOException {
+    private static byte[] drain(java.io.InputStream in, long maxBytes) throws IOException {
         java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(1 << 20);
         byte[] buf = new byte[1 << 16];
+        long total = 0;
         int n;
-        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        while ((n = in.read(buf)) > 0) {
+            total += n;
+            if (total > maxBytes)
+                throw new IOException("解压数据超过上限 " + maxBytes + " B（疑似解压炸弹）");
+            bos.write(buf, 0, n);
+        }
         return bos.toByteArray();
     }
 }

@@ -58,7 +58,12 @@ public final class ZipLocator {
 
         int eocd = -1;
         for (int i = tailLen - 22; i >= 0; i--) {
-            if (u32(tail, i) == SIG_EOCD) { eocd = i; break; }
+            if (u32(tail, i) != SIG_EOCD) continue;
+            // EOCD 的 comment 必须正好延伸到文件末尾，避免误命中文件内的伪签名
+            int commentLen = u16(tail, i + 20);
+            if (i + 22 + commentLen != tailLen) continue;
+            eocd = i;
+            break;
         }
         if (eocd < 0) return null;
         long eocdAbs = fileLen - tailLen + eocd;
@@ -128,6 +133,8 @@ public final class ZipLocator {
                     int id = u16(cd, q);
                     int sz = u16(cd, q + 2);
                     int body = q + 4;
+                    // extra 数据必须完整落在已读入的 CD 缓冲区内
+                    if (body + sz > readLen || body + sz > exEnd) break;
                     if (id == 0x0001) {
                         int r = body;
                         if (usize == 0xFFFFFFFFL && r + 8 <= body + sz) { usize = u64(cd, r); r += 8; }

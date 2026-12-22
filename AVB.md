@@ -2,6 +2,8 @@
 
 > 实测于 2026-12-09，设备 PKR110（一加 Ace 5 Pro），slot `_a`
 > 结论：**免禁 AVB 的本质是 vbmeta 结构完整，不是 hash 匹配**
+>
+> ⚠️ **严禁回锁 Bootloader**：刷入修改版 DTBO 后回锁 Bootloader，会因 AVB hash 校验失败直接变砖。
 
 ---
 
@@ -61,14 +63,12 @@ digest     = 860db2c7e18957fe63d1f54bd9ed353c1c8c45ea527c865ede82cedbaf73ce4c
 vbmeta 记录 digest       860db2c7e18957fe63d1f54bd9ed353c1...
 实际数据 hash(0..2286648) e5825333c3d820d57984db4678076327...
 → 不匹配
-
-但设备状态：
-  verifiedbootstate = green      ← AVB 通过
-  flash.locked      = 1          ← bootloader 锁定
-  veritymode        = enforcing  ← 校验强制
 ```
 
-**hash 校验失败，设备仍正常启动且状态为 green。**
+设备实际处于**解锁态 Bootloader**。在此状态下，`libavb` 允许 `ERROR_VERIFICATION`（hash 不匹配）但拒绝 `ERROR_INVALID_METADATA`（`AVB0` 损坏）。
+用户态看到的 `verifiedbootstate=green` / `flash.locked=1` / `veritymode=enforcing` 是 Root 隐藏模块伪造的状态，不代表 Bootloader 真的锁定了。
+
+**因此：解锁态下 hash 校验失败仍可正常启动；但严禁回锁 Bootloader，回锁后会因 hash 不匹配直接变砖。**
 
 ### 对比实验
 
@@ -115,7 +115,7 @@ signature 覆盖 = vbmeta 头 + aux block（含所有 descriptor）
 
 **所以工程上只能保证结构完整，无法让 hash 匹配。**
 
-对本机而言这样已经足够——hash 不匹配不影响启动。
+对本机（解锁态 Bootloader）而言这样已经足够——hash 不匹配不影响启动；但严禁回锁 Bootloader。
 
 ---
 
@@ -202,11 +202,12 @@ avbctl disable-verification --force
 ```
 /data/adb/modules/  里没有 autodisableavb，没有 avbctl
 vbmeta_a 分区 flags = 00 00 00 00   ← AVB 完全开启
-verifiedbootstate = green / flash.locked = 1 / veritymode = enforcing
+Bootloader 处于解锁态（不是靠用户态伪造的 green/locked=1）
 ```
 
-在此前提下刷入本工具生成的镜像可以正常开机，说明免禁 AVB 结论成立，
-而不是被某个禁用模块掩盖。
+在此前提下刷入本工具生成的镜像可以正常开机，说明解锁态下 `libavb` 允许
+`ERROR_VERIFICATION`、只拒绝 `ERROR_INVALID_METADATA`，而不是被某个禁用模块掩盖。
+注意：用户态显示的 `verifiedbootstate=green` / `flash.locked=1` 为 Root 隐藏模块伪造。
 
 ### 局限
 
