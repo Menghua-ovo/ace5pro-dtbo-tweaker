@@ -1,220 +1,241 @@
-# Menghua-ovo Ace 5 Pro DTBO Tweaker
+<div align="center">
 
-一加 Ace 5 Pro (PKR110) 的 DTBO 修改工具：**刷新率超频**（自定义 30–200 Hz 档位）+ **解锁 PPS 55W / UFCS 7A / SuperVOOC 提速**，解锁态免禁用 AVB，支持从 OTA 系统包提取 dtbo。
+<h1>Ace 5 Pro DTBO Tweaker</h1>
 
-在手机上直接生成并刷入改好的 DTBO，全程本地处理，不联网，不上传任何数据。
+<p><b>Menghua-ovo · 一加 Ace 5 Pro（PKR110）离线 DTBO 修改工具</b></p>
 
-> ⚠️ **红线警告：刷入修改版 DTBO 后严禁回锁 Bootloader**，否则会因 AVB hash 校验失败直接变砖。
+<p>在手机上直接生成并刷入修改版 DTBO：解锁 5A PPS（约 55W）、公版 UFCS 7A、SuperVOOC 阶梯提速与 30–200 Hz 刷新率超频；解锁态免禁用 AVB，支持从 OTA 系统包提取 dtbo，全程本地处理、不联网。</p>
+
+<!-- 第一排：动态实时徽章 -->
+<p>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases">
+    <img src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f" alt="Total Downloads" />
+  </a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers">
+    <img src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341" alt="GitHub Stars" />
+  </a>
+</p>
+
+<!-- 第二排：适配环境静态徽章 -->
+<p>
+  <img src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
+  <img src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
+  <img src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
+</p>
+
+<!-- 页内快速导航 -->
+<p>
+  <a href="#核心功能">核心功能</a> ·
+  <a href="#搭配梦华工具箱">搭配梦华工具箱</a> ·
+  <a href="#兼容性与环境要求">兼容性与环境要求</a> ·
+  <a href="#安装与使用">安装与使用</a> ·
+  <a href="#技术原理与构建">技术原理与构建</a> ·
+  <a href="#关联项目与鸣谢">关联项目与鸣谢</a> ·
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest">下载最新版本</a>
+</p>
+
+</div>
 
 ---
 
-## 功能一览
+> [!CAUTION]
+> **红线警告：刷入修改版 DTBO 后严禁回锁 Bootloader**，否则会因 AVB hash 校验失败直接变砖。仅适配一加 Ace 5 Pro（`PKR110`），刷入与恢复前会强校验机型和分区大小；如需恢复官方状态，请先刷回原厂 DTBO / 系统包，再考虑回锁。
 
-| 分类 | 功能 | 支持 | 范围 / 说明 |
-|---|---|---|---|
-| **充电** | PPS 电流上限 | ✅ | 3000 → **5000 mA**（约 55W），可独立开关 |
-| | UFCS 电流上限 | ✅ | 3000 → **7000 mA**（约 7A），可独立开关 |
-| | SuperVOOC 阶梯 | ✅ | 4.5A → **6.0A**，8 项，三档温度全保留 |
-| | 分段电流自定义 | ✅ | **4 段电流自定义**（0–75% / 75–85% / 85–90% / 90%+） |
-| | 恒压转折点 | ✅ | 4200–4520 mV |
-| | 终止电压 | ✅ | 4400–4550 mV |
-| | 温控门槛偏移 | ✅ | −4 ~ +4 ℃（步进调节，只挪门槛不改电流） |
-| | SVC 三段起手 | ✅ | 0.5–9.1 A |
-| | 协议优先顺序 | ✅ | SVC / PD / PPS / UFCS 任意排列（独立于 PPS 开关） |
-| | 策略预设 | ✅ 4 档 | 保守 / 默认 / 激进 / 自定义 |
-| **显示** | 刷新率档位 | ✅ | 30–200 Hz，任意组合 |
-| | ADFR 切档命令 | ✅ 自动 | 最多 8 档，自动补齐索引命令 |
-| | 重复档位消除 | ✅ 自动 | sdc/oplus 同频时只保留 oplus 系 |
-| | 百分比快捷 | ✅ | 105% → 130%（固定 120 Hz 为基准） |
-| | 常用组合 | ✅ 3 套 | 一键填入 |
-| **数据源** | 本机分区 | ✅ | dtbo_a / dtbo_b 直接读 |
-| | 本地镜像 | ✅ | dtbo.img（上限 64 MB 防 OOM） |
-| | OTA 系统包 | ✅ | payload.bin / 完整 zip（Zip64 >2 GB，含 SHA-256 校验） |
-| **防砖与系统** | 免禁 AVB | ✅ 自动 | vbmeta 重摆到 `align_up(total,4096)` + footer 同步 |
-| | 机型与大小校验 | ✅ 自动 | 刷入/恢复前强校验 `PKR110` 与分区大小一致 |
-| | 刷入前备份 | ✅ 自动 | `Download/dtbo_backups/`，校验写入字节数 |
-| | 刷入后回读校验 | ✅ 自动 | 写完立即回读目标分区比对完整 SHA-256 |
-| | A/B 槽位切换与恢复 | ✅ | 支持选择 A/B 目标槽位刷入或一键恢复 |
-| | 缓存自动清理 | ✅ 自动 | 提取结束 + 启动时兜底 |
+> [!IMPORTANT]
+> **DTBO 只负责「放开硬件上限」，本身不带运行时闭环温控与动态过压保护。** 刷完后建议配合 [梦华 Ace 5 Pro 工具箱](https://github.com/Menghua-ovo/ace5pro-menghua-tool) 使用；联用时建议 DTBO 温控门槛偏移保持 `0℃`，由模块统一做闭环控流与温度保护。
 
----
+## 核心功能
 
-### 📊 只刷 DTBO vs DTBO + 梦华工具箱
+| 分类 | 功能 | 范围 / 说明 | 状态 |
+| :--- | :--- | :--- | :--- |
+| ⚡ 充电 | PPS 电流上限 | 3000 → **5000 mA**（约 55W），过流阈值 4400 → 6400 | 可独立开关 |
+| | UFCS 电流上限 | 3000 → **7000 mA**（约 7A），过流阈值 5400 → 7500（仅改公版 `third` 路径） | 可独立开关 |
+| | SuperVOOC 阶梯 | 4.5A → **6.0A**（8 项，保留原厂三档温度结构） | 激进档自动 / 支持自定义 |
+| | 分段电流与电压 | **4 段 SOC 电流**（0–75% / 75–85% / 85–90% / 90%+）；恒压点 4200–4520 mV；终止电压 4400–4550 mV；SVC 三段起手 0.5–9.1A | 自定义档，前后端强制钳位 |
+| | 温控门槛偏移 | −4 ~ +4℃（步进调节，只挪降流门槛不改电流） | 自定义档 |
+| | 协议优先顺序 | `SVC / PD / PPS / UFCS` 任意重排（默认 `SVC → PD → PPS → UFCS`） | 独立于 PPS 开关 |
+| | 策略预设 | **保守 / 默认 / 激进 / 自定义** 4 档 | 默认激进档 |
+| 🖥️ 显示 | 刷新率超频 | 30–200 Hz 任意组合，逗号分隔（**144 Hz 为实测实用上限**） | 可选开关 |
+| | ADFR 切档命令 | 最多 8 档，自动补齐 `high-precision 3..7` / `min-fps 2..7` 索引命令 | 自动 |
+| | 重复档位消除 | `timing@sdc_fhd_120` 与 `timing@oplus_fhd_120` 同频时保留带 ADFR 表的 `oplus` 系 | 自动 |
+| | 快捷填入 | 105%–130% 百分比快捷（固定 120 Hz 为基准）+ 3 套常用组合一键填入 | 内置 |
+| 📦 数据源 | 本机分区 | 直接读取 `dtbo_a` / `dtbo_b` | 需 Root |
+| | 本地镜像 | 读取本地 `dtbo.img`（上限 64 MB 防 OOM） | 免 Root 可离线生成 |
+| | OTA 系统包 | 解析完整 OTA `payload.bin` 或 Zip64 `.zip`（>2 GB），强制校验分区 SHA-256 | 已内置提取器 |
+| 🛡️ 防砖 | 免禁 AVB | 重建后将 `vbmeta` 重摆到 `align_up(total, 4096)` 并同步 AVB footer | 自动 |
+| | 刷前强校验与备份 | 强校验 `PKR110` 与分区大小；自动备份至 `Download/dtbo_backups/` 并校验写入字节数 | 自动 |
+| | 刷后回读校验 | 写入完成后立即回读目标分区比对完整 SHA-256 | 自动 |
+| | A/B 槽位管理 | 支持指定 A / B 目标槽位刷入或一键恢复；提取结束及启动时自动清理缓存 | 内置 |
 
-**DTBO 只负责「放开硬件上限」，本身不带运行时保护。**
+## 搭配梦华工具箱
+
+DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详细协同实测见 [COMPAT.md](COMPAT.md)）：
 
 | 能力 | 只刷 DTBO | DTBO + 梦华工具箱 |
-|---|:---:|:---:|
+| :--- | :---: | :---: |
 | PPS 跑到 55W | ✅ | ✅ |
-| UFCS 跑到 7A | ✅ | ✅ |
+| 公版 UFCS 跑到 7A | ✅ | ✅ |
 | SuperVOOC 提速 | ✅ | ✅ |
 | 刷新率超频 / 免禁 AVB | ✅ | ✅ |
-| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 30.0–50.0 ℃ 可调 |
+| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 30.0–50.0℃ 可调 |
 | **高温交还原厂** | ❌ | ✅ 带滞回恢复 |
-| **过压三重保护** | ⚠️ 仅 DTBO 静态阈值 | ✅ `VOL_MAX` → `HARD_RED` → `FAILSAFE` 锁存 |
-| **2.8V 关机截止** | ➖ DTBO 层可实现，本工具刻意不改 | ✅ 模块走 votable 动态下发 |
-| 触控采样率 / 媒体音量 / ZRAM | ❌ | ✅ |
-| 实时功率曲线 | ❌ | ✅ |
+| **过压三重保护** | ⚠️ 仅 DTBO 静态阈值 | ✅ `VOLT_MAX` → `HARD_RED` → `FAILSAFE` 锁存 |
+| **2.8V 关机截止（解容）** | ➖ DTBO 层可实现，本工具刻意不改 | ✅ 模块走 votable 动态下发 |
+| 触控采样率 / 媒体音量 / ZRAM / 实时功率曲线 | ❌ | ✅ |
 
-> ### 🔗 配对项目：梦华 Ace 5 Pro 工具箱
->
-> **刷完 DTBO 后建议配合该模块使用 —— 运行时控流与温度保护都在模块里。**
->
-> 👉 **<https://github.com/Menghua-ovo/ace5pro-menghua-tool>**
->
-> DTBO 只负责「放开硬件上限」，模块负责「运行时控流」：
-> 闭环温控、过压三重保护、高温交还原厂、2.8V 关机截止、触控/音量/ZRAM 都由模块完成。
->
-> 配合梦华工具箱使用时，建议 DTBO 温控门槛偏移保持 `0℃`，由模块统一做闭环温控。
+## 兼容性与环境要求
 
----
+### 环境要求
 
-## 版本
+| 项目 | 实际要求 / 实测状态 |
+| :--- | :--- |
+| **适配机型** | 一加 Ace 5 Pro（`PKR110`），刷入与恢复前会强制校验设备型号 |
+| **系统版本** | Android 10+（`minSdk 29`）；实测 ColorOS 15 (`15.0.0.403`) / 16 (`16.0.0.204`) / 17 (`17.0.0.102`) |
+| **Root 权限** | 仅用于读写 `dtbo_a` / `dtbo_b` 分区及执行备份恢复；未授权 Root 时仍可离线处理本地 `dtbo.img` / OTA 包 |
+| **网络与隐私** | 纯离线应用：不申请 `INTERNET` 权限，`usesCleartextTraffic="false"`，全程本地处理不上传任何数据 |
+| **安全状态** | 解锁态 Bootloader 下无需安装「禁用 AVB」模块；刷入修改版 DTBO 后严禁回锁 Bootloader |
 
-本工具提供完整功能版本：充电 + 刷新率超频 + 免禁 AVB，约 505 KB。
-
----
-
-## 功能说明
-
-### 充电
-
-| 协议 | 改动 | 触发条件 |
-|---|---|---|
-| **PPS** | 阶梯 3000 → 5000 mA 起手；`curr_max_ma` 5000；过流阈值 4400 → 6400 | 插 PPS 头（`chgtype=8`） |
-| **UFCS** | 阶梯 3000 → 7000 mA 起手；过流阈值 5400 → 7500（仅改公版第三方路径） | 插 UFCS 头（`chgtype=15`） |
-| **SuperVOOC** | 阶梯 4.5A → 6.0A（8 项，三档温度全保留） | 插官方超级闪充头（`chgtype=14`） |
-
-四档策略：**保守 / 默认 / 激进 / 自定义**。自定义提供 **4 段电流自定义**（0–75% / 75–85% / 85–90% / 90%+）、恒压转折点、终止电压、温控门槛偏移及 SVC 三段起手电流；PPS 5A 与 UFCS 7A 支持独立开关，所有参数在前后端均有安全范围校验。
-
-### 刷新率超频
-
-支持任意 30–200 Hz 档位，逗号分隔填写（如 `60,90,120,124,130,141,144`）。
-
-- 自动补齐 ADFR 切档命令（high-precision 3..7 / min-fps 2..7）——不补的话新档位无法切过去
-- 自动消除重复档位：原厂 `timing@sdc_fhd_120` 与 `timing@oplus_fhd_120` 同为 120 Hz，保留带 ADFR 表的 oplus 系
-- 按原生档百分比给快捷值（105% → 130%，固定以 120 Hz 为基准）
-- 三套常用组合一键填入
-
-实测 144 / 141 / 130 / 124 均可平稳切换，**144 Hz 是这块屏的实用上限**，再高面板不一定支持。
-
-### 免禁 AVB
-
-每次生成都会检查并在必要时把 vbmeta 重新摆到 `align_up(total, 4096)` 并同步 AVB footer。
-
-> 实测（解锁态 Bootloader）：即使 vbmeta 里记录的 hash 与实际数据不匹配，`libavb` 也允许 `ERROR_VERIFICATION` 并正常开机；用户态看到的 `verifiedbootstate=green` / `flash.locked=1` 是 Root 隐藏模块伪造的。
-> 卡启动的真正原因是 vbmeta 结构被 DTBO 数据覆盖（`ERROR_INVALID_METADATA`）。详见 [AVB.md](AVB.md)。
->
-> ⚠️ **刷入修改版 DTBO 后严禁回锁 Bootloader，否则会因 AVB hash 校验失败直接变砖。**
-
-### 从系统包提取（已合并 Payload Dumper）
-
-可以直接选 **完整 OTA 包的 `payload.bin`** 或 **OTA 整包 `.zip`**，程序会解析清单、校验分区 SHA-256 并取出 `dtbo` 分区。
-
-支持的操作：`REPLACE`、`REPLACE_BZ`、`REPLACE_XZ`、`ZERO`、`DISCARD`。
-增量包（delta）的差分操作不支持，会明确提示改用全量包。
-
----
-
-## 兼容性
+### ColorOS 版本兼容矩阵
 
 | 功能 | ColorOS 15 | ColorOS 16 | ColorOS 17 |
-|---|---|---|---|
+| :--- | :---: | :---: | :---: |
 | 充电策略 | ✅ | ✅ | ✅ |
 | 刷新率超频 | ✅ | ✅ | ✅ |
 | 免禁 AVB | ✅ | ✅ | ✅ |
 | OTA 系统包提取 | ✅ | ✅ | ✅ |
 
-实测版本：ColorOS 15 (15.0.0.403) / 16 (16.0.0.204) / 17 (17.0.0.102)，机型 PKR110。
+> [!NOTE]
+> ColorOS 15 的 DTBO fragment 编号相对 16 / 17 整体偏移 `+6`（`85 / 81 / 81 / 80` vs `79 / 75 / 75 / 74`），工具内置 `nodeAtOrSearch()` 会按节点名自动定位，无需手动适配。
 
-> **关于版本差异**：ColorOS 15 的 DTBO fragment 编号与 16/17 不同（整体偏移 +6），
-> 工具会自动按节点名定位，无需手动适配。
->
-> 本表仅针对一加 Ace 5 Pro (PKR110) 实测，其他机型请勿直接套用（刷入前会强校验机型）。
+## 安装与使用
 
----
+本工具提供完整功能单版本（充电 + 刷新率超频 + 免禁 AVB），APK 体积约 505 KB。
 
-## 使用方法
+1. 前往 [Releases](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest) 下载正式安装包 `menghua-ovo-ace5pro-dtbo-tweaker-v<版本>.apk`（不要下载自动生成的 `Source code` 源码包）。
+2. 安装 APK 并按提示授予 Root 权限（仅用于读写 `dtbo` 分区）。
+3. 在「① 基座镜像」选择数据源：
+   - **本机提取**：直接读取当前槽位 `dtbo` 分区；
+   - **本地文件**：载入本地 `dtbo.img`；
+   - **从系统包提取**：载入完整 OTA 的 `payload.bin` 或 `.zip` 整包。
+4. 依次选择「② 目标 DTB（建议双改）」、「③ 充电策略」及可选的「④ 刷新率超频」档位。
+5. 点底栏 **「生成镜像」**，在「⑥ 运行日志」确认改动条数与 `AVB 有效=true`。
+6. 在「⑤ 备份与恢复」核对目标槽位（A / B），点击底栏 **「刷入」**，等待自动备份与回读 SHA-256 校验全部通过后，点右上角 `⏻` 重启生效。
 
-1. 安装 APK，按提示授予 root（**只用于读写 dtbo 分区**）
-2. 选择基座镜像
-   - **本机提取**：读当前 dtbo 分区，或
-   - **本地文件**：选 dtbo.img，或
-   - **从系统包提取**：选 payload.bin / OTA zip
-3. 选择目标 DTB、充电档位及可选的超频档位
-4. 点底栏「生成镜像」，查看日志确认改动条数与 `AVB 有效=true`
-5. 在「备份与恢复」中确认目标槽位（A/B），点「刷入」，等待备份与回读 SHA-256 校验通过后重启生效
+> [!TIP]
+> 刷入前会自动备份当前分区到 `/sdcard/Download/dtbo_backups/`（命名格式 `a5p_dtbo_backup_<时间戳>.img`）。首次测试刷新率超频建议先单独加 `144` 档或使用内置常用组合验证面板稳定性。
 
-刷入前会自动备份到 `Download/dtbo_backups/`，出问题可一键恢复到指定槽位（A/B）。
+### 恢复与救砖
 
----
+- **能进系统**：在应用内「⑤ 备份与恢复」点击「读取备份列表」，选定目标槽位（A / B）后一键恢复（写入后自动回读校验 SHA-256）。
+- **进不去系统**：在电脑端进入 fastboot，刷回之前备份的原厂镜像：
+  ```bash
+  fastboot flash dtbo_a a5p_dtbo_backup_<时间戳>.img
+  ```
+  （若刷入的是 B 槽则改为 `dtbo_b`。）
+- **回锁 Bootloader 前**：务必先刷回官方原厂 DTBO 或完整官方系统包并验证正常开机，严禁带着修改版 DTBO 回锁。
 
-## 技术说明
+## 技术原理与构建
 
-- [AVB.md](AVB.md) —— AVB 结构分析、免禁 AVB 原理与实测证据
-- [COMPAT.md](COMPAT.md) —— 与梦华充电模块的兼容性分析
+<details>
+<summary><b>点击展开：充电协议改动与四档策略详解</b></summary>
 
-### 关键结论
+| 协议 | 改动内容 | 触发条件 |
+| :--- | :--- | :--- |
+| **PPS** | 阶梯 3000 → 5000 mA 起手；`curr_max_ma` 5000；过流阈值 4400 → 6400 | 插 PPS 充电头（`chgtype=8`） |
+| **UFCS** | 阶梯 3000 → 7000 mA 起手；过流阈值 5400 → 7500（**仅改公版 `ufcs_charge_third_strategy`**，不碰官方 100W `oplus` 路径） | 插公版 UFCS 充电头（`chgtype=15`） |
+| **SuperVOOC** | 阶梯 4.5A → 6.0A（8 项，保留原厂三档温度结构） | 插官方超级闪充头（`chgtype=14`） |
 
-修改 DTBO 后只要保证这四条，就能在解锁态下免禁 AVB 开机：
+四档内置策略：
+- **保守**：PPS 0–75% 约 40W、75–85% 33W、85% 后 22W，发热最小。
+- **默认**：仅调整 PPS（0–75% 约 49.5W、75–85% 33W、85% 后 27W），SuperVOOC 保持原厂不动。
+- **激进**（默认选中）：PPS 0–75% 满 55W、75–85% 33W、85% 后 27W，同时温和提速 SuperVOOC。
+- **自定义**：开放 4 段 SOC 电流（0–75% / 75–85% / 85–90% / 90%+）、恒压转折点（4200–4520 mV）、终止电压（4400–4550 mV）、温控门槛偏移（−4 ~ +4℃）与 SVC 三段起手电流（0.5–9.1A）；所有参数在前端与 Java 后端均有强制范围钳位。
 
-1. `vbmeta` 块（含 `AVB0` magic）位于 `align_up(total, 4096)`
-2. AVB footer 的 `original_image_size` = 新的 total
-3. AVB footer 的 `vbmeta_offset` = 新的 vbmeta 位置
-4. 旧 vbmeta 位置只有在 `>= total` 时才清零
+</details>
 
-解锁态下 hash 不必匹配 —— AVB 的 hash 由原厂私钥签名保护，改不了，也不影响启动；但严禁回锁 Bootloader。
+<details>
+<summary><b>点击展开：刷新率超频与 ADFR 机制</b></summary>
 
----
+- 支持任意 30–200 Hz 档位，英文逗号分隔填写（如 `60,90,120,124,130,141,144`）。
+- **ADFR 自动补齐**：以原厂 `timing@oplus_fhd_120` 为模板派生新档位，自动补齐 `high-precision-fps 3..7` 与 `min-fps 2..7` 切档索引命令，解决新增高刷档位无法切过去的问题。
+- **重复档位消除**：原厂 `timing@sdc_fhd_120` 与 `timing@oplus_fhd_120` 同为 120 Hz，重建时保留带 ADFR 表的 `oplus` 系，避免系统出现重复 120 Hz 档位。
+- **快捷选项**：提供以 120 Hz 为固定基准的 105%–130% 百分比快捷，以及 `60/90/120/130/141/144`、`120/130/141/144`、`60/90/120/124/130/141/144` 三套常用组合。
+- 实测 144 / 141 / 130 / 124 Hz 均可平稳切换，**144 Hz 为该屏幕实用上限**，更高频率取决于面板体质。
 
-## 构建
+</details>
 
-不需要 Gradle，用 SDK 自带工具直接打包（需设置环境变量 `$env:KS_PASS`，可选 `$env:KS_PATH`、`ANDROID_HOME`、`JAVA_HOME`）：
+<details>
+<summary><b>点击展开：免禁 AVB 四条准则与 OTA 提取说明</b></summary>
+
+#### 免禁 AVB 原理（详见 [AVB.md](AVB.md)）
+
+解锁态 Bootloader 下，`libavb` 允许 hash 不匹配（`ERROR_VERIFICATION`），但会因 `vbmeta` 结构被覆盖损坏（`ERROR_INVALID_METADATA`）导致卡启动。`DtboTool.fixAvb()` 每次生成均保证以下四条工程准则：
+
+1. `vbmeta` 块（含 `AVB0` magic）位于 `align_up(total, 4096)`；
+2. AVB footer 的 `original_image_size` = 新的 `total`；
+3. AVB footer 的 `vbmeta_offset` = 新的 `vbmeta` 偏移；
+4. 旧 `vbmeta` 位置仅在 `>= total` 时才清零，避免误擦新 FDT 数据。
+
+> 注：用户态看到的 `verifiedbootstate=green` / `flash.locked=1` 属于 Root 隐藏模块伪造状态，不代表 Bootloader 已锁定；严禁在刷入修改版 DTBO 后回锁 Bootloader。
+
+#### OTA 系统包提取（内置 Payload Dumper）
+
+- 支持直接载入完整 OTA 包的 `payload.bin` 或 Zip64 完整 `.zip`（>2 GB 走手工 `ZipLocator` 解析），提取 `dtbo` 分区后强制比对 manifest 中的 SHA-256。
+- 支持的操作：`REPLACE`、`REPLACE_BZ`、`REPLACE_XZ`、`ZERO`、`DISCARD`。
+- 不支持增量包（delta）的差分操作，遇到时会明确报错提示改用全量包。
+
+</details>
+
+<details>
+<summary><b>点击展开：本地无 Gradle 构建指南</b></summary>
+
+不依赖 Gradle，使用 Android SDK 自带工具链（`aapt2 → javac → d8 → zipalign → apksigner`）直接编译打包。需配置环境变量 `$env:KS_PASS`（必需），可选 `$env:KS_PATH`、`$env:ANDROID_SDK_ROOT` / `$env:ANDROID_HOME`、`$env:JAVA_HOME`、`$env:PYTHON`：
 
 ```powershell
+# 已有 keystore（默认根目录 keystore.jks，或通过 $env:KS_PATH 指定）
+$env:KS_PASS = "你的签名口令"
 powershell -File build.ps1
+
+# 首次构建初始化新 keystore（需显式传入开关，脚本绝不静默生成或内置默认口令）
+powershell -File build.ps1 -InitKeystore
 ```
 
-产物在 `dist/`。脚本不内置任何默认签名口令，keystore 缺失时直接报错退出（仅显式传 `-InitKeystore` 才允许初始化新密钥）。
+- 版本号以 `app/AndroidManifest.xml` 为单一事实源，产物输出至 `dist/menghua-ovo-ace5pro-dtbo-tweaker-v<版本>.apk`。
+- 脚本会自动挑选纯 ASCII 临时目录执行编译（规避 `aapt2` 不支持中文路径问题），并先运行 `prep.py` 检查源码无变体标记残留。
 
----
+</details>
 
-## 鸣谢与第三方许可证
+## 关联项目与鸣谢
 
-本项目站在这些工作的肩膀上：
+### 关联项目
 
-- **酷安 [@方丶黎](https://www.coolapk.com/u/方丶黎)**
-  原始 DTBO 修改工具的作者，验证了 55W PPS 与 144Hz 在这台机器上可行。
-  原贴：<https://www.coolapk.com/feed/75460794>
+| 仓库 | 说明 |
+| :--- | :--- |
+| [`ace5pro-menghua-tool`](https://github.com/Menghua-ovo/ace5pro-menghua-tool) | **配套主力模块（梦华 Ace 5 Pro 工具箱）**：负责运行时闭环恒压、闭环温控、过压三重保护、解容、触控/音量/ZRAM 与四页 WebUI |
+| [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | 已归档：早期 DTBO 充电修改工具，已由本仓库取代 |
+| [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | 已归档：早期触控采样率模块，功能已并入 `ace5pro-menghua-tool` |
 
-- **[@Zeroedx](https://github.com/zeroedx) 的 Payload Dumper 项目**
-  本工具的「从系统包提取」功能参考了该项目的实现思路。
-  项目地址：<https://github.com/zeroedx/Payload-Dumper-Compose>
-  上游：[rcmiku/Payload-Dumper-Compose](https://github.com/rcmiku/Payload-Dumper-Compose)、
-  [5ec1cff/payload-dumper](https://github.com/5ec1cff/payload-dumper)
+更多文档：[AVB.md](AVB.md)（AVB 分区结构分析与实测证据）· [COMPAT.md](COMPAT.md)（与梦华工具箱的三协议协同实测）· [AGENTS.md](AGENTS.md)（架构地图、红线与开发踩坑清单）
 
-- **Android Open Source Project**
-  payload 格式与 AVB 规范来自 AOSP `update_engine` 与 `avbtool`。
+### 鸣谢与第三方许可证
 
-- **XZ for Java**（`org.tukaani:xz`，公有领域）
-  用于解压 payload 里的 `REPLACE_XZ` 操作。
+- **酷安 [@方丶黎](https://www.coolapk.com/u/方丶黎)**：原始 DTBO 修改工具作者，验证了 55W PPS 与 144 Hz 在一加 Ace 5 Pro 上可行（[原贴](https://www.coolapk.com/feed/75460794)）。
+- **[@Zeroedx](https://github.com/zeroedx) · [Payload-Dumper-Compose](https://github.com/zeroedx/Payload-Dumper-Compose)**：本工具「从系统包提取」功能参考了其公开实现思路（上游：[rcmiku/Payload-Dumper-Compose](https://github.com/rcmiku/Payload-Dumper-Compose)、[5ec1cff/payload-dumper](https://github.com/5ec1cff/payload-dumper)）。
+- **Android Open Source Project**：OTA `payload` 格式与 AVB 规范参考自 AOSP `update_engine` 与 `avbtool`。
+- **XZ for Java**（`org.tukaani:xz`，Public Domain）：用于解压 payload 中的 `REPLACE_XZ` 操作。
+- **Apache Commons Compress & Commons IO**（Apache-2.0）：`libs/commons-compress-bzip2-lite-1.26.2.jar` 与 `libs/commons-io-lite-2.16.1.jar` 用于 BZip2 解压；许可证与声明见 [libs/LICENSE-APACHE-2.0.txt](libs/LICENSE-APACHE-2.0.txt)、[libs/NOTICE-commons.txt](libs/NOTICE-commons.txt) 及 JAR 内 `META-INF/`。
 
-- **Apache Commons Compress & Commons IO**（Apache-2.0）
-  - `libs/commons-compress-bzip2-lite-1.26.2.jar`：Apache Commons Compress 1.26.2 中 BZip2 解压所需的类。
-  - `libs/commons-io-lite-2.16.1.jar`：Apache Commons IO 2.16.1 中上述类依赖的输入流/IOUtils 类。
-  - 许可证与 NOTICE 声明见 `libs/LICENSE-APACHE-2.0.txt`、`libs/NOTICE-commons.txt`，以及 JAR 内 `META-INF/LICENSE.txt` / `META-INF/NOTICE.txt`。
+### 开发与维护
 
----
-
-## 开发与维护
-
-由 **酷安 [@使一颗心免于哀伤_](https://www.coolapk.com/u/使一颗心免于哀伤_) / GitHub [@Menghua-ovo](https://github.com/Menghua-ovo)** 开发与维护。
-
----
+由 **酷安 [@使一颗心免于哀伤_](https://www.coolapk.com/u/2890594) / GitHub [@Menghua-ovo](https://github.com/Menghua-ovo)** 开发与维护。
 
 ## 免责声明
 
-- 刷写 DTBO 有风险，可能导致无法开机。请务必确认有 fastboot 环境可回退，且**刷入修改版 DTBO 后严禁回锁 Bootloader**。
+- 刷写 DTBO 存在变砖风险，操作前请务必确认具备 fastboot 救砖条件，且**刷入修改版 DTBO 后严禁回锁 Bootloader**。
 - 本工具仅供个人学习与研究使用，请勿用于商业用途。
-- 修改充电策略可能加速电池老化，请自行评估风险。
-- Payload Dumper 相关实现为参考其公开思路的独立实现，如原作者认为存在授权问题，请联系删除。
+- 修改充电策略可能加速电池老化，请结合自身使用场景自行评估风险。
+- Payload Dumper 相关代码为参考公开思路的独立实现，如原作者认为存在授权问题，请联系删除。
