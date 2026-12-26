@@ -27,6 +27,11 @@
   <img src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
 </p>
 
+<!-- 第三排：社区交流 -->
+<p>
+  <img src="https://img.shields.io/badge/Project%20MHT%20QQ%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：Project MHT（1139289736）" />
+</p>
+
 <!-- 页内快速导航 -->
 <p>
   <a href="#核心功能">核心功能</a> ·
@@ -232,6 +237,11 @@ powershell -File build.ps1 -InitKeystore
 ### 开发与维护
 
 由 **酷安 [@使一颗心免于哀伤_](https://www.coolapk.com/u/2890594) / GitHub [@Menghua-ovo](https://github.com/Menghua-ovo)** 开发与维护。
+
+## 反馈与交流
+
+- **提 Issue**：请附带机型与 ColorOS 版本、所用 APK 版本、DTBO 改动项（充电策略 / 刷新率档位），以及应用内「⑥ 运行日志」里的报错信息。
+- **开源交流群**：QQ 群 **Project MHT**（群号 `1139289736`），欢迎反馈问题、交流使用经验。
 
 ## 免责声明
 
