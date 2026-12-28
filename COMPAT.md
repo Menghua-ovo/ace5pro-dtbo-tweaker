@@ -5,6 +5,12 @@
 >
 > ⚠️ **刷入修改版 DTBO 后严禁回锁 Bootloader**：回锁后会因 AVB hash 校验失败直接变砖。
 
+> [!NOTE]
+> **版本演进对齐说明（2026-12-28）**：
+> - 下文保留 2026-12-09 针对梦华工具箱 **V2.x Shell 版** 的完整实测记录与原始证据链，作为历史实证归档。
+> - 自 **`V3.0.0+`** 起，[`ace5pro-menghua-tool`](https://github.com/Menghua-ovo/ace5pro-menghua-tool) 主控已迁移至纯 `std` Rust 静态二进制 `menghua_core`，并通过内核钩子正式接管 **SuperVOOC（`SVOOC_CV_ENABLE=1`，AP 侧温控 PI + 49.5℃ WARM 温区，保留原厂电压曲线）**，仅 PD 让渡原厂；与本工具箱修改的 DTBO（含 PPS / 公版 UFCS 7A / SuperVOOC 阶梯）依然保持叠加增益、零冲突。
+> - 自 **`V3.0.1+`** 起，梦华工具箱另提供**免改 DTBO 的内核 5A PPS 选项（Hook G，默认关闭）**；已刷入本工具箱 5A DTBO 的设备会自动识别并跳过该内核补丁，保持零干扰。
+
 ---
 
 ## 一、模块的接管边界（源码依据）

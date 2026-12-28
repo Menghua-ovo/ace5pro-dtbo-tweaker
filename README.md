@@ -17,6 +17,9 @@
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers">
     <img src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341" alt="GitHub Stars" />
   </a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681" alt="License" />
+  </a>
 </p>
 
 <!-- 第二排：适配环境静态徽章 -->
@@ -66,7 +69,7 @@
 | | 温控门槛偏移 | −4 ~ +4℃（步进调节，只挪降流门槛不改电流） | 自定义档 |
 | | 协议优先顺序 | `SVC / PD / PPS / UFCS` 任意重排（默认 `SVC → PD → PPS → UFCS`） | 独立于 PPS 开关 |
 | | 策略预设 | **保守 / 默认 / 激进 / 自定义** 4 档 | 默认激进档 |
-| 🖥️ 显示 | 刷新率超频 | 30–200 Hz 任意组合，逗号分隔（**144 Hz 为实测实用上限**） | 可选开关 |
+| 🖥️ 显示 | 刷新率超频 | 30–200 Hz 任意组合，逗号分隔（**141–144 Hz 为实用上限**，视面板体质与实现方式而定） | 可选开关 |
 | | ADFR 切档命令 | 最多 8 档，自动补齐 `high-precision 3..7` / `min-fps 2..7` 索引命令 | 自动 |
 | | 重复档位消除 | `timing@sdc_fhd_120` 与 `timing@oplus_fhd_120` 同频时保留带 ADFR 表的 `oplus` 系 | 自动 |
 | | 快捷填入 | 105%–130% 百分比快捷（固定 120 Hz 为基准）+ 3 套常用组合一键填入 | 内置 |
@@ -88,7 +91,8 @@ DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详
 | 公版 UFCS 跑到 7A | ✅ | ✅ |
 | SuperVOOC 提速 | ✅ | ✅ |
 | 刷新率超频 / 免禁 AVB | ✅ | ✅ |
-| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 30.0–50.0℃ 可调 |
+| **息屏重亮/解锁防掉 120Hz 自动恢复** | ⚠️ 部分场景息屏可能回落 120Hz | ✅ 轻量跳板自动恢复超频高刷（`V3.0.1+`） |
+| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 30.0–49.5℃ 可调（填 50.0℃ 自动钳制至 49.5℃） |
 | **高温交还原厂** | ❌ | ✅ 带滞回恢复 |
 | **过压三重保护** | ⚠️ 仅 DTBO 静态阈值 | ✅ `VOLT_MAX` → `HARD_RED` → `FAILSAFE` 锁存 |
 | **2.8V 关机截止（解容）** | ➖ DTBO 层可实现，本工具刻意不改 | ✅ 模块走 votable 动态下发 |
@@ -171,7 +175,7 @@ DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详
 - **ADFR 自动补齐**：以原厂 `timing@oplus_fhd_120` 为模板派生新档位，自动补齐 `high-precision-fps 3..7` 与 `min-fps 2..7` 切档索引命令，解决新增高刷档位无法切过去的问题。
 - **重复档位消除**：原厂 `timing@sdc_fhd_120` 与 `timing@oplus_fhd_120` 同为 120 Hz，重建时保留带 ADFR 表的 `oplus` 系，避免系统出现重复 120 Hz 档位。
 - **快捷选项**：提供以 120 Hz 为固定基准的 105%–130% 百分比快捷，以及 `60/90/120/130/141/144`、`120/130/141/144`、`60/90/120/124/130/141/144` 三套常用组合。
-- 实测 144 / 141 / 130 / 124 Hz 均可平稳切换，**144 Hz 为该屏幕实用上限**，更高频率取决于面板体质。
+- 实测 144 / 141 / 130 / 124 Hz 均可平稳切换，**141–144 Hz 为该屏幕实用上限**（视面板体质与实现方式而定），更高频率取决于面板个体体质。
 
 </details>
 
@@ -222,13 +226,16 @@ powershell -File build.ps1 -InitKeystore
 
 | 仓库 | 说明 |
 | :--- | :--- |
-| [`ace5pro-menghua-tool`](https://github.com/Menghua-ovo/ace5pro-menghua-tool) | **配套主力模块（梦华 Ace 5 Pro 工具箱）**：负责运行时闭环恒压、闭环温控、过压三重保护、解容、触控/音量/ZRAM 与四页 WebUI |
+| [`ace5pro-menghua-tool`](https://github.com/Menghua-ovo/ace5pro-menghua-tool) | **配套主力模块（梦华 Ace 5 Pro 工具箱）**：负责运行时闭环恒压、闭环温控、过压三重保护、解容、亮屏自动恢复超频高刷、触控/音量/ZRAM 与四页 WebUI |
+| [`ace5pro-pps5a-ko`](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | 研究归档：PKR110 原厂 3A DTBO 免改 DTBO 5A PPS 早期可逆写入 PoC（日常使用推荐本工具箱或主模块 `V3.0.1+`） |
 | [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | 已归档：早期 DTBO 充电修改工具，已由本仓库取代 |
 | [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | 已归档：早期触控采样率模块，功能已并入 `ace5pro-menghua-tool` |
 
 更多文档：[AVB.md](AVB.md)（AVB 分区结构分析与实测证据）· [COMPAT.md](COMPAT.md)（与梦华工具箱的三协议协同实测）· [AGENTS.md](AGENTS.md)（架构地图、红线与开发踩坑清单）
 
-### 鸣谢与第三方许可证
+### 开源协议与鸣谢
+
+本项目主体基于 [GNU GPL-2.0](./LICENSE) 开源；仓库内随附的第三方解压依赖分别遵循其各自声明的开源协议：
 
 - **酷安 [@方丶黎](https://www.coolapk.com/u/方丶黎)**：原始 DTBO 修改工具作者，验证了 55W PPS 与 144 Hz 在一加 Ace 5 Pro 上可行（[原贴](https://www.coolapk.com/feed/75460794)）。
 - **[@Zeroedx](https://github.com/zeroedx) · [Payload-Dumper-Compose](https://github.com/zeroedx/Payload-Dumper-Compose)**：本工具「从系统包提取」功能参考了其公开实现思路（上游：[rcmiku/Payload-Dumper-Compose](https://github.com/rcmiku/Payload-Dumper-Compose)、[5ec1cff/payload-dumper](https://github.com/5ec1cff/payload-dumper)）。
