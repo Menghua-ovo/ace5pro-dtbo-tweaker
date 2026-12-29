@@ -83,7 +83,7 @@
 
 ## 搭配梦华工具箱
 
-DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详细协同实测见 [COMPAT.md](COMPAT.md)）：
+DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详细协同实测见 [COMPAT.md](COMPAT.md)）。若只想**免改系统分区体验 5A PPS**，可直接使用 [梦华 Ace 5 Pro 工具箱](https://github.com/Menghua-ovo/ace5pro-menghua-tool)（`V3.2.0` 起默认开启免 DTBO 55W PPS Hook G 自动适配）；需要**满血 5A 阶梯、公版 UFCS 7A 或屏幕刷新率超频**时，推荐搭配本工具箱使用：
 
 | 能力 | 只刷 DTBO | DTBO + 梦华工具箱 |
 | :--- | :---: | :---: |
@@ -92,11 +92,11 @@ DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详
 | SuperVOOC 提速 | ✅ | ✅ |
 | 刷新率超频 / 免禁 AVB | ✅ | ✅ |
 | **息屏重亮/解锁防掉 120Hz 自动恢复** | ⚠️ 部分场景息屏可能回落 120Hz | ✅ 轻量跳板自动恢复超频高刷（`V3.0.1+`） |
-| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 30.0–49.5℃ 可调（填 50.0℃ 自动钳制至 49.5℃） |
+| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 目标控温 30.0–50.0℃ 可调（高温交还原厂上限 49.5℃） |
 | **高温交还原厂** | ❌ | ✅ 带滞回恢复 |
 | **过压三重保护** | ⚠️ 仅 DTBO 静态阈值 | ✅ `VOLT_MAX` → `HARD_RED` → `FAILSAFE` 锁存 |
 | **2.8V 关机截止（解容）** | ➖ DTBO 层可实现，本工具刻意不改 | ✅ 模块走 votable 动态下发 |
-| 触控采样率 / 媒体音量 / ZRAM / 实时功率曲线 | ❌ | ✅ |
+| 停充 / 夜间慢充 / 前台联动 / 协议互斥 / 触控 / 音量 / 内置 `lz4kds` ZRAM / 五页 WebUI | ❌ | ✅ |
 
 ## 兼容性与环境要求
 
@@ -224,12 +224,16 @@ powershell -File build.ps1 -InitKeystore
 
 ### 关联项目
 
-| 仓库 | 说明 |
-| :--- | :--- |
-| [`ace5pro-menghua-tool`](https://github.com/Menghua-ovo/ace5pro-menghua-tool) | **配套主力模块（梦华 Ace 5 Pro 工具箱）**：负责运行时闭环恒压、闭环温控、过压三重保护、解容、亮屏自动恢复超频高刷、触控/音量/ZRAM 与四页 WebUI |
-| [`ace5pro-pps5a-ko`](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | 研究归档：PKR110 原厂 3A DTBO 免改 DTBO 5A PPS 早期可逆写入 PoC（日常使用推荐本工具箱或主模块 `V3.0.1+`） |
-| [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | 已归档：早期 DTBO 充电修改工具，已由本仓库取代 |
-| [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | 已归档：早期触控采样率模块，功能已并入 `ace5pro-menghua-tool` |
+一加 Ace 5 Pro（`PKR110`）系列 6 个开源仓库生态分工一览（选谁不踩坑）：
+
+| 仓库 | 定位与版本 | 说明 / 协作与互斥规则 |
+| :--- | :--- | :--- |
+| [**`ace5pro-menghua-tool`**](https://github.com/Menghua-ovo/ace5pro-menghua-tool) | **综合主入口** · `V3.2.0`（APK `V2.5.0`） | **配套主力模块（梦华 Ace 5 Pro 工具箱）**：Rust 静态主控 + `cvchg.ko`（`ko_abi=10`）+ 五页分级 WebUI 与壁纸中心；闭环控充、亮屏 8A、免 DTBO 55W PPS、停充/夜间慢充/前台联动/协议互斥、亮屏自动恢复高刷、解容、触控/音量、**单开关内置 `lz4kds`** 与冲突体检 |
+| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker)（本仓） | **离线分区工具** · `v1.1.0` | 硬件级修改 DTBO：解锁满血 5A PPS、公版 UFCS 7A、SuperVOOC 阶梯与 30–200 Hz 刷新率超频；解锁态免禁 AVB。**与主仓深度协同**；**刷后严禁回锁 BL** |
+| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **独立 ZRAM 侧载仓** · `v1.1.0` | 纯源码 CI 编译 GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` 模块（ColorOS 15/16/17 双变体 CRC 自动选包）；面向**只需独立 ZRAM 内存压缩、不装整套工具箱**的用户。与主仓内置单开关 `lz4kds` **自动互斥让渡（`rc=7` 不双加载）** |
+| [**`ace5pro-pps5a-ko`**](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | **研究归档**（停更 · `v0.4`） | 原厂 3A DTBO 免改分区 5A PPS 早期 25 项可逆写入 PoC 实证归档（日常请直接用本工具箱或主仓 `V3.2.0`）；**严禁与主仓 `cvchg.ko` 或上游 `op13-cvchg` 同时加载** |
+| [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | **历史归档**（停更 · `v1.0.0`） | 早期仅充电 DTBO 修改工具，已由本仓取代 |
+| [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | **历史归档**（停更 · `V1.1.1`） | 早期独立触控采样率模块，功能已并入 `ace5pro-menghua-tool` |
 
 更多文档：[AVB.md](AVB.md)（AVB 分区结构分析与实测证据）· [COMPAT.md](COMPAT.md)（与梦华工具箱的三协议协同实测）· [AGENTS.md](AGENTS.md)（架构地图、红线与开发踩坑清单）
 
@@ -255,6 +259,6 @@ powershell -File build.ps1 -InitKeystore
 ## 免责声明
 
 - 刷写 DTBO 存在变砖风险，操作前请务必确认具备 fastboot 救砖条件，且**刷入修改版 DTBO 后严禁回锁 Bootloader**。
-- 本工具仅供个人学习与研究使用，请勿用于商业用途。
+- 本项目完全免费并基于 [GNU GPL-2.0](./LICENSE) 协议按「原样（AS-IS）」开源，不附带任何明示或暗示担保；请勿在任何第三方渠道付费购买谨防受骗，任何修改、分发或刷机使用所产生的风险与责任均由使用者自行承担。
 - 修改充电策略可能加速电池老化，请结合自身使用场景自行评估风险。
 - Payload Dumper 相关代码为参考公开思路的独立实现，如原作者认为存在授权问题，请联系删除。
