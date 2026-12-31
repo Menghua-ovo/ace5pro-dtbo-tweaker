@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.menghuaovo.ace5pro.dtbotweaker"
-    android:versionCode="3"
-    android:versionName="1.1.0">
+    android:versionCode="5"
+    android:versionName="2.0.0">
 
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
 
+    <queries>
+        <package android:name="com.menghua.tempo" />
+        <package android:name="com.menghua.ace5pro" />
+    </queries>
+
     <application
-        android:label="Ace5Pro dtbo修改工具"
+        android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"

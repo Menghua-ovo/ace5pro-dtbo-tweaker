@@ -78,10 +78,38 @@ function Assert-LastExit($what) {
 
 # --- copy sources to build directory ---
 $APPPREP = Join-Path $BUILD 'app'
-$PYEXE = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
 Step 'preprocess sources'
-& $PYEXE (Join-Path $ROOT 'prep.py') $APP $APPPREP
-Assert-LastExit 'prep.py (需要 Python 3；可用 $env:PYTHON 指定解释器)'
+$pyCmd = $null
+if ($env:PYTHON -and (Test-Path $env:PYTHON)) {
+    $pyCmd = $env:PYTHON
+} else {
+    foreach ($cand in @('python', 'python3', 'py')) {
+        $cmdObj = Get-Command $cand -ErrorAction SilentlyContinue
+        if ($cmdObj -and $cmdObj.Source -and ($cmdObj.Source -notlike '*\WindowsApps\*')) {
+            $pyCmd = $cmdObj.Source
+            break
+        }
+    }
+}
+if ($pyCmd) {
+    & $pyCmd (Join-Path $ROOT 'prep.py') $APP $APPPREP
+    Assert-LastExit 'prep.py'
+} elseif (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
+    $toWsl = {
+        param([string]$winPath)
+        $full = [System.IO.Path]::GetFullPath($winPath)
+        $drv = $full.Substring(0, 1).ToLowerInvariant()
+        $rest = $full.Substring(2).Replace('\', '/')
+        return "/mnt/$drv$rest"
+    }
+    $wPrep = & $toWsl (Join-Path $ROOT 'prep.py')
+    $wApp  = & $toWsl $APP
+    $wOut  = & $toWsl $APPPREP
+    & wsl.exe -- python3 $wPrep $wApp $wOut
+    Assert-LastExit 'prep.py (via WSL python3)'
+} else {
+    throw '未找到可用的 Python 3 解释器（也未检测到 WSL python3）；请安装 Python 3 或通过 $env:PYTHON 指定路径'
+}
 
 # --- version from AndroidManifest.xml (single source of truth) ---
 $manifestPath = Join-Path $APP 'AndroidManifest.xml'

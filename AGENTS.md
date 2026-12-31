@@ -4,8 +4,8 @@
 
 ## 项目一句话
 
-**Menghua-ovo Ace 5 Pro DTBO Tweaker**：一加 Ace 5 Pro（`PKR110` / ColorOS 15–17）的离线 DTBO 修改工具。
-提供刷新率超频（30–200 Hz + ADFR 命令补齐）、5A PPS / 公版 7A UFCS / SuperVOOC 阶梯修改、OTA 系统包（`payload.bin` / Zip64 `.zip`）提取，以及免禁 AVB 的 `vbmeta` 重摆位。
+**萤律 DTBO（Menghua-ovo Ace 5 Pro DTBO Tweaker v2.0.0）**：一加 Ace 5 Pro（`PKR110` / ColorOS 15–17）的离线 DTBO 硬件破限工具，与主力模块 **梦华萤律（`Menghua-ovo/menghua-tempo`）** 双向协同。
+提供双模式刷新率超频（标准模式 30–144/200 Hz ADFR 补齐 + 超限 AD296 模式最高 218/223 Hz 真物理高刷与 SM8750 D-PHY v4 实时计算）、5A PPS / 公版 7A UFCS / SuperVOOC 阶梯修改、OTA 系统包（`payload.bin` / Zip64 `.zip`）提取、免禁 AVB 的 `vbmeta` 重摆位，以及轻漫画原稿墨线 × 暗夜负片双态 UI。
 
 ## 硬约束（红线，不要破）
 
@@ -18,7 +18,7 @@
    - **严禁诱导用户回锁 Bootloader**：刷入修改版 DTBO 后回锁 BL 会因 AVB hash 校验失败直接变砖。
 3. **充电路径边界**：
    - UFCS 仅修改公版/第三方路径（`ufcs_charge_third_strategy`），不碰官方 100W 私有路径（`ufcs_charge_oplus_strategy`）。
-   - 所有充电、温控偏移（`-4..+4℃`）、刷新率（`30..200 Hz`）与协议顺序参数必须在 Java 后端做最终强制校验与钳位。
+   - 所有充电、温控偏移（`-4..+4℃`）、刷新率（标准 `30..200 Hz` / 超限 AD296 硬锁安全分频下限 `A4 >= 0x4D` 即 `218/224 Hz` 且首槽固定 `120Hz`）与协议顺序参数必须在 Java 后端做最终强制校验与钳位。
 4. **安全红线**：
    - 严禁裸拼 root shell 命令：`slot` 仅允许 `_a` / `_b`，备份文件名严格校验正则白名单。
    - 前端严禁将外部文件名拼进 `innerHTML`；WebView 必须拦截所有外部导航，禁止远程网页访问 `window.AB`。
@@ -40,12 +40,14 @@ app/
     ZipLocator.java            手工 Zip64 解析与 STORED 零拷贝切片
   assets/
     index.html                 前端界面
-  res/                         应用图标与主题资源
+  res/                         黑白漫画风萤翼自适应图标与主题资源
+assets/
+  icon-manga-squircle.png      README 顶部黑白漫画风萤翼圆角徽标（512x512）
 libs/                          第三方解压库（如 xz-1.9.jar）
 prep.py                        复制 app 到构建目录并检查变体标记残留
 build.ps1                      无 Gradle 构建脚本（aapt2 -> javac -> d8 -> zipalign -> apksigner）
 AVB.md                         AVB 结构分析与免禁 AVB 原理
-COMPAT.md                      与梦华 Ace 5 Pro 工具箱的兼容性分析
+COMPAT.md                      与梦华萤律（menghua-tempo）的充电与高刷协同分析
 README.md                      功能说明、兼容性矩阵与使用教程
 ```
 
@@ -74,4 +76,4 @@ powershell -File build.ps1
 |---|---|
 | `README.md` | 功能一览、ColorOS 15–17 兼容性、使用方法 |
 | `AVB.md` | 分区结构、免禁 AVB 原理、严禁回锁 BL 说明 |
-| `COMPAT.md` | 与 `ace5pro-menghua-tool` 的三协议协同与温控边界 |
+| `COMPAT.md` | 与 `menghua-tempo`（梦华萤律）的三协议充电协同与双模式高刷联动边界 |

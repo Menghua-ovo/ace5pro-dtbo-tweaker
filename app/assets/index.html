@@ -3,78 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Ace5Pro dtbo修改工具</title>
+<title>萤律 DTBO 工具箱</title>
+<script>
+(function(){
+  try {
+    var saved = localStorage.getItem("dtbo_theme");
+    var dark = saved ? (saved === "dark")
+      : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  } catch (e) {}
+})();
+</script>
 <style>
 :root{
   color-scheme: light;
-  --bg:#f7f7f7; --surface:#ffffff; --surface-2:#f2f3f5; --surface-3:#e8eaee;
-  --text:#191919; --text-sec:rgba(0,0,0,.56); --text-muted:rgba(0,0,0,.36);
-  --divider:rgba(0,0,0,.06); --primary:#3482ff; --primary-text:#2a6be0;
-  --primary-tint:rgba(52,130,255,.11); --green:#1a9d55; --amber:#e07d00;
-  --red:#e02424; --red-tint:rgba(224,36,36,.10);
-  --r-card:12px; --r-inner:8px;
+  --bg:#f6f5ef; --halftone:rgba(20,21,26,.052);
+  --surface:#ffffff; --surface-2:#efeee7; --surface-3:#e4e2d8;
+  --text:#141519; --text-sec:rgba(20,21,25,.66); --text-muted:rgba(20,21,25,.44);
+  --divider:rgba(20,21,25,.09);
+  --ink-border:#18191e; --ink-border-soft:rgba(24,25,30,.22);
+  --card-shadow:2px 3px 0 #18191e;
+  --primary:#17181d; --primary-fg:#ffffff; --primary-text:#141519;
+  --primary-tint:rgba(23,24,29,.09);
+  --accent-crimson:#e11d48; --accent-crimson-tint:rgba(225,29,72,.10);
+  --green:#15803d; --green-tint:rgba(21,128,61,.12);
+  --amber:#b85d00; --amber-tint:rgba(184,93,0,.11);
+  --red:#dc2626; --red-tint:rgba(220,38,38,.11);
+  --bar-bg:rgba(246,245,239,.94); --bar-border:#18191e;
+  --seg-active-bg:#ffffff; --seg-active-fg:#141519; --seg-active-border:#18191e;
+  --wing-emblem-opacity:.075;
+  --r-card:13px; --r-inner:8px;
   --top:max(env(safe-area-inset-top,0px),12px);
   --bottom:max(env(safe-area-inset-bottom,0px),12px);
 }
+html[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#101115; --halftone:rgba(255,255,255,.042);
+  --surface:#181a20; --surface-2:#22252e; --surface-3:#2c303c;
+  --text:#f2f3f7; --text-sec:rgba(242,243,247,.70); --text-muted:rgba(242,243,247,.46);
+  --divider:rgba(242,243,247,.09);
+  --ink-border:rgba(236,238,245,.28); --ink-border-soft:rgba(236,238,245,.18);
+  --card-shadow:2px 3px 0 rgba(0,0,0,.68);
+  --primary:#f1f2f6; --primary-fg:#121317; --primary-text:#f4f5f9;
+  --primary-tint:rgba(241,242,246,.13);
+  --accent-crimson:#fb4b6b; --accent-crimson-tint:rgba(251,75,107,.16);
+  --green:#34d399; --green-tint:rgba(52,211,153,.15);
+  --amber:#fbbf24; --amber-tint:rgba(251,191,36,.15);
+  --red:#f87171; --red-tint:rgba(248,113,113,.16);
+  --bar-bg:rgba(18,20,25,.94); --bar-border:rgba(236,238,245,.24);
+  --seg-active-bg:#f1f2f6; --seg-active-fg:#121317; --seg-active-border:#f1f2f6;
+  --wing-emblem-opacity:.10;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+html,body{margin:0;padding:0;background-color:var(--bg);
+  background-image:radial-gradient(var(--halftone) 1px,transparent 1px);
+  background-size:13px 13px;
+  color:var(--text);
   font-family:-apple-system,"Noto Sans SC",system-ui,sans-serif;
   font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
-body{padding:0 16px calc(var(--bottom) + 96px);max-width:100%;overflow-x:hidden}
+body{padding:0 15px calc(var(--bottom) + 98px);max-width:100%;overflow-x:hidden}
 
 header{position:sticky;top:0;z-index:40;
-  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
-  background:var(--bg);padding:calc(var(--top) + 8px) 0 11px;margin:0 0 12px}
-header::after{content:"";position:absolute;left:-16px;right:-16px;bottom:0;height:1px;
-  background:linear-gradient(90deg,transparent,rgba(0,0,0,.07),transparent);opacity:0;transition:opacity .18s}
-header.stuck::after{opacity:1}
-.title-wrap h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.2px}
-.title-wrap p{margin:3px 0 0;font-size:11.5px;color:var(--text-muted);letter-spacing:.3px}
-.head-right{flex:0 0 auto;display:flex;align-items:center;gap:8px}
-.pill{flex:0 0 auto;font-size:11.5px;font-weight:600;padding:5px 11px;border-radius:999px;
-  background:var(--surface-2);color:var(--text-sec);white-space:nowrap}
-.pill.ok{background:rgba(26,157,85,.12);color:var(--green)}
-.pill.bad{background:var(--red-tint);color:var(--red)}
-.icon-btn{flex:0 0 auto;width:34px;height:34px;padding:0;border:0;border-radius:10px;
-  background:var(--surface-2);color:var(--text-sec);display:grid;place-items:center;
-  cursor:pointer;transition:background .15s,color .15s,transform .12s}
-.icon-btn svg{width:19px;height:19px;display:block}
-.icon-btn.power:active{transform:scale(.92);background:var(--surface-3,var(--surface-2))}
-.icon-btn:active{transform:scale(.94);background:var(--primary-tint);color:var(--primary-text)}
-.icon-btn svg{width:18px;height:18px}
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--bar-bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:calc(var(--top) + 8px) 15px 11px;margin:0 -15px 13px;
+  border-bottom:1.5px solid transparent;transition:border-color .18s}
+header.stuck{border-bottom-color:var(--ink-border)}
+.head-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.brand-app-logo{width:38px;height:38px;flex:0 0 auto;border-radius:26%;overflow:hidden;
+  display:inline-flex;border:1.5px solid var(--ink-border);box-shadow:1.5px 2px 0 var(--ink-border);
+  background:#faf8f2}
+.brand-app-logo svg{width:100%;height:100%;display:block}
+.title-wrap{min-width:0}
+.title-row{display:flex;align-items:center;gap:6px}
+.title-wrap h1{margin:0;font-size:18px;font-weight:800;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ver-tag{font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:5px;
+  border:1.2px solid var(--ink-border);background:var(--surface);color:var(--text);
+  font-family:ui-monospace,Menlo,monospace;letter-spacing:.2px;flex:0 0 auto}
+.title-wrap p{margin:2px 0 0;font-size:11.5px;color:var(--text-sec);letter-spacing:.2px;
+  display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub-mono-wing{width:14px;height:14px;flex:0 0 auto;display:inline-block;color:var(--text)}
+.sub-mono-wing .wing-sil-body{fill:currentColor}
+.sub-mono-wing .wing-sil-core{fill:var(--accent-crimson)}
+.head-right{flex:0 0 auto;display:flex;align-items:center;gap:7px}
+.pill{flex:0 0 auto;font-size:11.5px;font-weight:700;padding:4.5px 10px;border-radius:999px;
+  background:var(--surface);color:var(--text-sec);white-space:nowrap;border:1.4px solid var(--ink-border)}
+.pill.ok{background:var(--green-tint);color:var(--green);border-color:var(--green)}
+.pill.bad{background:var(--red-tint);color:var(--red);border-color:var(--red)}
+.icon-btn{flex:0 0 auto;width:34px;height:34px;padding:0;border:1.4px solid var(--ink-border);border-radius:9px;
+  background:var(--surface);color:var(--text);display:grid;place-items:center;
+  box-shadow:1.5px 2px 0 var(--ink-border);
+  cursor:pointer;transition:background .15s,color .15s,transform .12s,box-shadow .12s}
+.icon-btn svg{width:17px;height:17px;display:block}
+.icon-btn:active{transform:translate(1px,1px);box-shadow:0.5px 1px 0 var(--ink-border);background:var(--surface-2)}
 .icon-btn:disabled{opacity:.4}
 
 .bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;
-  padding:10px 16px calc(10px + var(--bottom));
-  background:rgba(255,255,255,.97);border-top:1px solid rgba(0,0,0,.07);
-  box-shadow:0 -4px 20px rgba(0,0,0,.05);
+  padding:10px 15px calc(10px + var(--bottom));
+  background:var(--bar-bg);border-top:1.5px solid var(--bar-border);
   display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:9px;
-  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-.bottom-bar .btn{padding:13px 6px;font-size:14px;white-space:nowrap}
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.bottom-bar .btn{padding:12px 6px;font-size:14px;white-space:nowrap}
 
-.card{background:var(--surface);border-radius:var(--r-card);padding:14px 15px;margin-bottom:11px}
+.card{position:relative;overflow:hidden;background:var(--surface);border-radius:var(--r-card);
+  border:1.5px solid var(--ink-border);box-shadow:var(--card-shadow);
+  padding:14px 15px;margin-bottom:13px}
+.hero-wing-emblem{position:absolute;right:10px;top:-14px;width:116px;height:116px;
+  pointer-events:none;opacity:var(--wing-emblem-opacity);transform:rotate(-8deg);
+  color:var(--text);z-index:0}
+.hero-wing-emblem .wing-sil-body{fill:currentColor}
+.hero-wing-emblem .wing-sil-core{fill:var(--accent-crimson)}
+.card > *:not(.hero-wing-emblem){position:relative;z-index:1}
 .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
-.card-title{font-size:13px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:6px}
-.card-title .no{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;
-  background:var(--primary-tint);color:var(--primary-text);font-size:10.5px;font-weight:700}
-.card-sub{font-size:11.5px;color:var(--text-muted);text-align:right}
+.card-title{font-size:13.5px;font-weight:800;letter-spacing:.25px;display:flex;align-items:center;gap:7px}
+.card-title .no{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:6px;
+  background:var(--primary);color:var(--primary-fg);font-size:11px;font-weight:800;
+  font-family:ui-monospace,Menlo,monospace}
+.card-sub{font-size:11.5px;color:var(--text-muted);text-align:right;font-weight:600}
 
-.btn{appearance:none;border:0;border-radius:var(--r-inner);font-size:14px;font-weight:600;
-  padding:12px 14px;cursor:pointer;width:100%;font-family:inherit;
-  background:var(--surface-3);color:var(--text);transition:opacity .15s,transform .12s}
-.btn:active{transform:scale(.985);opacity:.85}
-.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.btn.primary{background:var(--primary);color:#fff}
-.btn.ghost{background:transparent;border:1px solid rgba(0,0,0,.12);color:var(--text-sec)}
+.synergy-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 12px;border-radius:var(--r-inner);background:var(--surface-2);
+  border:1.2px dashed var(--ink-border-soft);margin-bottom:10px}
+.synergy-txt{min-width:0;flex:1}
+.synergy-txt b{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--text)}
+.synergy-txt small{display:block;font-size:11px;color:var(--text-sec);margin-top:2px;line-height:1.45}
+.synergy-dot{width:7px;height:7px;border-radius:50%;background:var(--text-muted);flex:0 0 auto}
+.synergy-dot.ok{background:var(--green)}
+.mini-btn{flex:0 0 auto;appearance:none;border:1.3px solid var(--ink-border);border-radius:7px;
+  background:var(--surface);color:var(--text);font-size:11.5px;font-weight:700;
+  padding:6px 10px;cursor:pointer;font-family:inherit;box-shadow:1px 1.5px 0 var(--ink-border)}
+.mini-btn:active{transform:translate(1px,1px);box-shadow:none}
+.alert-box{padding:10px 12px;border-radius:var(--r-inner);margin-bottom:12px;
+  border:1.5px solid var(--accent-crimson);background:var(--accent-crimson-tint);
+  font-size:11.5px;line-height:1.55;color:var(--text)}
+.alert-box b{color:var(--accent-crimson);font-weight:800}
+.alert-box.ota{border-color:var(--amber);background:var(--amber-tint)}
+.alert-box.ota b{color:var(--amber)}
+
+.btn{appearance:none;border:1.4px solid var(--ink-border);border-radius:var(--r-inner);font-size:14px;font-weight:700;
+  padding:11px 14px;cursor:pointer;width:100%;font-family:inherit;
+  background:var(--surface-2);color:var(--text);box-shadow:1.5px 2px 0 var(--ink-border);
+  transition:opacity .15s,transform .12s,box-shadow .12s}
+.btn:active{transform:translate(1px,1px);box-shadow:0.5px 1px 0 var(--ink-border)}
+.btn:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.primary{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+.btn.ghost{background:var(--surface);border:1.4px solid var(--ink-border-soft);color:var(--text-sec);box-shadow:none}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 
 .srcgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.srcbig{appearance:none;border:1.5px solid rgba(0,0,0,.08);background:var(--surface-2);
-  border-radius:10px;padding:14px 10px;cursor:pointer;font-family:inherit;text-align:left;
-  transition:border-color .15s,background .15s}
-.srcbig .t{display:block;font-size:13.5px;font-weight:700;color:var(--text)}
+.srcbig{appearance:none;border:1.5px solid var(--ink-border-soft);background:var(--surface-2);
+  border-radius:10px;padding:13px 10px;cursor:pointer;font-family:inherit;text-align:left;
+  transition:border-color .15s,background .15s,box-shadow .15s}
+.srcbig .t{display:block;font-size:13.5px;font-weight:800;color:var(--text)}
 .srcbig .s{display:block;font-size:10.5px;color:var(--text-muted);margin-top:3px;line-height:1.45}
-.srcbig.on{border-color:var(--primary);background:var(--primary-tint)}
+.srcbig.on{border-color:var(--ink-border);background:var(--surface);box-shadow:1.5px 2px 0 var(--ink-border)}
 .srcbig.on .t{color:var(--primary-text)}
 .subpanel{margin-top:9px;display:grid;gap:9px}
 .subpanel[hidden]{display:none}
@@ -82,62 +164,63 @@ header.stuck::after{opacity:1}
 .opt{display:flex;align-items:center;gap:11px;padding:11px 2px;border-bottom:1px solid var(--divider)}
 .opt:last-child{border-bottom:0}
 .opt .txt{flex:1;min-width:0}
-.opt .txt b{display:block;font-size:13.5px;font-weight:600}
+.opt .txt b{display:block;font-size:13.5px;font-weight:700}
 .opt .txt small{display:block;font-size:11px;color:var(--text-muted);margin-top:2px;line-height:1.5}
-.chk{flex:0 0 auto;width:22px;height:22px;border-radius:7px;border:1.5px solid rgba(0,0,0,.14);
-  background:var(--surface-2);display:grid;place-items:center;position:relative}
+.chk{flex:0 0 auto;width:22px;height:22px;border-radius:6px;border:1.6px solid var(--ink-border);
+  background:var(--surface-2);display:grid;place-items:center;position:relative;cursor:pointer}
 .chk.on{background:var(--primary);border-color:var(--primary)}
-.chk.on::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;
+.chk.on::after{content:"";width:5px;height:9px;border:solid var(--primary-fg);border-width:0 2.2px 2.2px 0;
   transform:rotate(45deg) translate(-1px,-1px)}
 
-.seg{display:grid;gap:0;background:var(--surface-2);border-radius:10px;padding:3px}
+.seg{display:grid;gap:3px;background:var(--surface-2);border-radius:10px;padding:3px;border:1.3px solid var(--ink-border-soft)}
 .seg.s3{grid-template-columns:repeat(3,1fr)}
 .seg.s4{grid-template-columns:repeat(4,1fr)}
 .seg.s2{grid-template-columns:repeat(2,1fr)}
-.seg button{appearance:none;border:0;background:transparent;font-family:inherit;
-  font-size:12.5px;font-weight:600;color:var(--text-sec);padding:9px 4px;border-radius:8px;cursor:pointer}
-.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.seg button{appearance:none;border:1.2px solid transparent;background:transparent;font-family:inherit;
+  font-size:12.5px;font-weight:700;color:var(--text-sec);padding:8px 4px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--seg-active-bg);color:var(--seg-active-fg);border-color:var(--seg-active-border)}
 
 .pdesc{font-size:11.5px;color:var(--text-sec);line-height:1.6;
-  background:var(--surface-2);border-radius:var(--r-inner);padding:9px 11px;margin-top:9px}
-.pdesc b{color:var(--text);font-weight:600}
-.pdesc .pw{color:var(--primary-text);font-weight:700}
+  background:var(--surface-2);border-radius:var(--r-inner);padding:9px 11px;margin-top:9px;
+  border-left:3px solid var(--accent-crimson)}
+.pdesc b{color:var(--text);font-weight:700}
+.pdesc .pw{color:var(--primary-text);font-weight:800}
 
 .fld{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;
   border-bottom:1px solid var(--divider)}
 .fld:last-child{border-bottom:0}
 .fld .fl{flex:1;min-width:0}
-.fld .fl b{display:block;font-size:12.5px;font-weight:600}
+.fld .fl b{display:block;font-size:12.5px;font-weight:700}
 .fld .fl small{display:block;font-size:10.5px;color:var(--text-muted);margin-top:1px;line-height:1.45}
 .fld input{flex:0 0 92px;width:92px;text-align:right;background:var(--surface-2);
-  border:1px solid rgba(0,0,0,.08);border-radius:7px;padding:8px 9px;font-size:13px;
+  border:1.3px solid var(--ink-border-soft);border-radius:7px;padding:8px 9px;font-size:13px;
   font-family:ui-monospace,Menlo,monospace;color:var(--text);outline:none;-webkit-appearance:none}
-.fld input:focus{border-color:var(--primary);background:#fff}
+.fld input:focus{border-color:var(--ink-border);background:var(--surface)}
 .unit{font-size:11px;color:var(--text-muted);margin-left:4px}
 .fld .stepper{flex:0 0 auto;display:flex;align-items:center;gap:5px}
-.stepper .stepbtn{width:30px;height:30px;padding:0;border:0;border-radius:7px;
-  background:var(--surface-2);color:var(--text-sec);font-size:17px;font-weight:600;
+.stepper .stepbtn{width:30px;height:30px;padding:0;border:1.3px solid var(--ink-border-soft);border-radius:7px;
+  background:var(--surface-2);color:var(--text);font-size:17px;font-weight:700;
   cursor:pointer;font-family:inherit;line-height:1}
-.stepper .stepbtn:active{background:var(--primary-tint);color:var(--primary-text)}
+.stepper .stepbtn:active{background:var(--primary-tint);border-color:var(--ink-border)}
 .fld .stepper input{flex:0 0 48px;width:48px;text-align:center;padding:7px 2px}
 
 .hzbox{display:flex;gap:8px;margin-top:11px}
-.hzbox input{flex:1;min-width:0;background:var(--surface-2);border:1px solid rgba(0,0,0,.08);
+.hzbox input{flex:1;min-width:0;background:var(--surface-2);border:1.4px solid var(--ink-border-soft);
   border-radius:var(--r-inner);padding:11px 12px;font-size:14px;font-family:ui-monospace,Menlo,monospace;
   color:var(--text);outline:none;-webkit-appearance:none}
-.hzbox input:focus{border-color:var(--primary);background:#fff}
+.hzbox input:focus{border-color:var(--ink-border);background:var(--surface)}
 .hzbox input::placeholder{color:var(--text-muted)}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-.tchip{font-size:11.5px;font-weight:600;padding:7px 12px;border-radius:999px;
-  background:var(--surface-2);color:var(--text-sec);cursor:pointer;border:1px solid transparent}
-.tchip:active{background:var(--primary-tint);color:var(--primary-text);border-color:var(--primary)}
+.tchip{font-size:11.5px;font-weight:700;padding:6.5px 12px;border-radius:999px;
+  background:var(--surface-2);color:var(--text-sec);cursor:pointer;border:1.3px solid var(--ink-border-soft)}
+.tchip:active{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
 .ocbody.off,.dim.off{opacity:.42;pointer-events:none}
 button.fold{display:flex;align-items:center;justify-content:space-between;gap:10px;
   width:100%;padding:11px 0;margin-top:9px;min-height:44px;
   border:0;border-top:1px solid var(--divider);background:none;
   text-align:left;font-family:inherit;cursor:pointer;
   -webkit-tap-highlight-color:transparent;-webkit-appearance:none;appearance:none}
-.fold-txt b{display:block;font-size:12.5px;font-weight:600;color:var(--text)}
+.fold-txt b{display:block;font-size:12.5px;font-weight:700;color:var(--text)}
 .fold-txt small{display:block;font-size:11px;color:var(--text-sec);margin-top:2px}
 .fold-arrow{color:var(--text-sec);font-size:16px;line-height:1;transition:transform .18s;
   flex:0 0 auto;transform-origin:50% 50%}
@@ -147,21 +230,22 @@ button.fold{display:flex;align-items:center;justify-content:space-between;gap:10
 .helpbody{padding:2px 0 14px;font-size:12.5px;line-height:1.75;color:var(--text-sec)}
 .helpbody p{margin:0 0 10px}
 .helpbody p:last-child{margin-bottom:0}
-.helpbody b{color:var(--text);font-weight:600}
+.helpbody b{color:var(--text);font-weight:700}
 .helpbody code{background:var(--surface-2);border-radius:4px;padding:1px 5px;
-  font-size:11.5px;font-family:ui-monospace,Menlo,monospace;color:var(--primary-text)}
-.helpbody .hi{background:var(--surface-2);border-radius:var(--r-inner);padding:10px 12px}
+  font-size:11.5px;font-family:ui-monospace,Menlo,monospace;color:var(--primary-text);border:1px solid var(--divider)}
+.helpbody .hi{background:var(--surface-2);border-radius:var(--r-inner);padding:10px 12px;border-left:3px solid var(--accent-crimson)}
 ol.steps{margin:0;padding-left:0;list-style:none;counter-reset:s}
 ol.steps li{counter-increment:s;position:relative;padding-left:27px;margin-bottom:12px}
-ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17px;height:17px;
-  border-radius:50%;background:var(--primary-tint);color:var(--primary-text);
-  font-size:10.5px;font-weight:700;display:grid;place-items:center}
-.welcome{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.42);
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:18px;height:18px;
+  border-radius:5px;background:var(--primary);color:var(--primary-fg);
+  font-size:10.5px;font-weight:800;display:grid;place-items:center;font-family:ui-monospace,Menlo,monospace}
+.welcome{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.58);
   display:flex;align-items:center;justify-content:center;padding:18px}
 .welcome.hide{display:none}
-.wcard{background:#fff;border-radius:18px;width:100%;max-width:430px;max-height:82vh;
+.wcard{background:var(--surface);color:var(--text);border-radius:16px;width:100%;max-width:430px;max-height:84vh;
+  border:2px solid var(--ink-border);box-shadow:4px 5px 0 var(--ink-border);
   display:flex;flex-direction:column;padding:20px}
-.wtitle{font-size:16px;font-weight:700;margin-bottom:12px}
+.wtitle{font-size:16.5px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .wbody{overflow-y:auto;font-size:12.5px;line-height:1.75;color:var(--text-sec);flex:1}
 .wbody p{margin:0 0 10px}
 .wbody b{color:var(--text)}
@@ -174,7 +258,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   font-size:12.5px;border-bottom:1px solid var(--divider)}
 .kv:last-child{border-bottom:0}
 .kv span{color:var(--text-muted)}
-.kv b{font-weight:600;font-variant-numeric:tabular-nums}
+.kv b{font-weight:700;font-variant-numeric:tabular-nums}
 .kv b.ok{color:var(--green)}
 .kv b.warn{color:var(--amber)}
 .kv b.bad{color:var(--red)}
@@ -182,42 +266,118 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
 .bakitem{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--divider)}
 .bakitem:last-child{border-bottom:0}
 .bakitem .info{flex:1;min-width:0}
-.bakitem .info b{display:block;font-size:12px;font-weight:600;
+.bakitem .info b{display:block;font-size:12px;font-weight:700;
   font-family:ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bakitem .info small{display:block;font-size:11px;color:var(--text-muted);margin-top:2px}
-.bakitem button{flex:0 0 auto;appearance:none;border:0;border-radius:var(--r-inner);
-  background:var(--primary-tint);color:var(--primary-text);font-size:12px;font-weight:600;
-  padding:8px 14px;font-family:inherit;cursor:pointer}
+.bakitem button{flex:0 0 auto;appearance:none;border:1.3px solid var(--ink-border);border-radius:var(--r-inner);
+  background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;
+  padding:7px 13px;font-family:inherit;cursor:pointer;box-shadow:1px 1.5px 0 var(--ink-border)}
 
 .log{margin-top:4px;background:var(--surface-2);border-radius:var(--r-inner);
-  padding:10px 12px;font-size:11.5px;line-height:1.6;color:var(--text-sec);
-  font-family:ui-monospace,Menlo,monospace;min-height:52px;max-height:170px;overflow-y:auto;
+  border:1.2px solid var(--ink-border-soft);
+  padding:10px 12px;font-size:11.5px;line-height:1.62;color:var(--text-sec);
+  font-family:ui-monospace,Menlo,monospace;min-height:56px;max-height:190px;overflow-y:auto;
   white-space:pre-wrap;word-break:break-all}
 
 .note{display:flex;gap:9px;background:var(--surface-2);border-radius:var(--r-inner);
-  padding:10px 12px;font-size:11.5px;color:var(--text-sec);line-height:1.55}
-.note b{color:var(--amber);font-weight:600}
+  border:1px solid var(--divider);
+  padding:10px 12px;font-size:11.5px;color:var(--text-sec);line-height:1.58}
+.note b{color:var(--amber);font-weight:700}
 .note.ok b{color:var(--green)}
+.note code{background:var(--surface);border-radius:4px;padding:0 4px;font-family:ui-monospace,Menlo,monospace;color:var(--text)}
 
-#toast{position:fixed;left:50%;bottom:calc(var(--bottom) + 100px);transform:translate(-50%,20px);
-  background:rgba(255,255,255,.98);color:var(--text);font-size:13px;padding:11px 18px;border-radius:999px;
-  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;max-width:86%;
-  text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.06)}
+.about-sub{margin:-2px 0 10px;font-size:11.5px;color:var(--text-sec);line-height:1.55}
+.about-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;
+  border-top:1px solid var(--divider)}
+.about-info{min-width:0;flex:1}
+.about-info b{display:block;font-size:12.5px;font-weight:700;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.about-info small{display:block;font-size:11px;color:var(--text-muted);margin-top:2px;
+  font-family:ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.about-btns{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.pill-btn{appearance:none;border:1.3px solid var(--ink-border-soft);border-radius:7px;
+  background:var(--surface-2);color:var(--text);font-size:11.5px;font-weight:700;
+  padding:5.5px 10px;cursor:pointer;font-family:inherit}
+.pill-btn:active{transform:translate(1px,1px)}
+.pill-btn.accent{background:var(--primary);color:var(--primary-fg);border-color:var(--primary);
+  box-shadow:1px 1.5px 0 var(--ink-border)}
+.about-foot{margin-top:10px;padding-top:10px;border-top:1px dashed var(--divider);
+  font-size:11px;color:var(--text-muted);line-height:1.6;text-align:center}
+.copy-kv{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--bottom) + 102px);transform:translate(-50%,20px);
+  background:var(--surface);color:var(--text);font-size:13px;font-weight:700;padding:10px 18px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;max-width:88%;
+  text-align:center;border:1.6px solid var(--ink-border);box-shadow:2px 3px 0 var(--ink-border)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(0,0,0,.12);
-  border-top-color:var(--primary);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--divider);
+  border-top-color:var(--text);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:360px){
+  .brand-app-logo{width:33px;height:33px}
+  .title-wrap h1{font-size:16.5px}
+  .head-right{gap:5px}
+}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="title-wrap">
-    <h1>Ace5Pro dtbo修改工具</h1>
-    <p>一加 Ace 5 Pro · PKR110 · 本地处理</p>
+  <div class="head-left">
+    <span class="brand-app-logo" aria-hidden="true">
+      <svg viewBox="0 0 512 512" aria-hidden="true">
+        <defs>
+          <pattern id="mgTone" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <circle cx="9" cy="9" r="3.4" fill="#17181d" fill-opacity=".38"/>
+          </pattern>
+          <pattern id="mgBgDot" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <circle cx="12" cy="12" r="2.8" fill="#17181d" fill-opacity=".13"/>
+          </pattern>
+          <g id="mgWing">
+            <path fill="#22252d" stroke="#111217" stroke-width="10" stroke-linejoin="round" d="M225 274C182 281 145 331 143 384L177 365Q215 343 225 274Z"/>
+            <path fill="#cfd3dc" stroke="#111217" stroke-width="10" stroke-linejoin="round" d="M219 268C162 263 119 292 101 364Q119 349 153 336C183 324 206 303 219 268Z"/>
+            <path fill="url(#mgTone)" d="M219 268C162 263 119 292 101 364Q119 349 153 336C183 324 206 303 219 268Z"/>
+            <path fill="#ffffff" d="M219 268C179 266 143 277 123 313Q159 281 208 281Z"/>
+            <path fill="#a3a9b7" stroke="#111217" stroke-width="10" stroke-linejoin="round" d="M77 128Q101 193 121 225C137 250 167 258 207 255L170 187Z"/>
+            <path fill="url(#mgTone)" d="M77 128Q101 193 121 225C137 250 167 258 207 255L170 187Z"/>
+            <path fill="#ffffff" stroke="#111217" stroke-width="10" stroke-linejoin="round" d="M77 128C110 147 155 139 196 174L236 219L213 252C197 221 157 217 130 200C101 181 88 156 77 128Z"/>
+            <path fill="#111217" d="M105 176Q123 204 163 217L178 227Q139 225 119 202Z"/>
+            <path fill="#ffffff" stroke="#111217" stroke-width="7.5" stroke-linejoin="round" d="M189 121Q222 138 243 187L223 167Q209 143 189 121Z"/>
+          </g>
+        </defs>
+        <rect width="512" height="512" fill="#faf8f2"/>
+        <circle cx="256" cy="260" r="210" fill="url(#mgBgDot)"/>
+        <g transform="translate(10 13)" opacity=".9">
+          <use href="#mgWing"/><use href="#mgWing" transform="translate(512 0) scale(-1 1)"/>
+        </g>
+        <use href="#mgWing"/><use href="#mgWing" transform="translate(512 0) scale(-1 1)"/>
+        <path fill="#22252d" stroke="#111217" stroke-width="7.5" stroke-linejoin="round" d="M243 328L256 342L269 328L256 373Z"/>
+        <path fill="#e11d48" stroke="#111217" stroke-width="10" stroke-linejoin="round" d="M256 190C263 221 269 238 295 250C272 261 264 280 256 321C248 280 240 261 217 250C243 238 249 221 256 190Z"/>
+        <path fill="#fff5f5" d="M256 212Q262 241 278 250Q263 259 256 286Q249 259 234 250Q250 241 256 212Z"/>
+      </svg>
+    </span>
+    <div class="title-wrap">
+      <div class="title-row">
+        <h1>萤律 DTBO</h1>
+        <span class="ver-tag">v2.0</span>
+      </div>
+      <p>
+        <svg class="sub-mono-wing" viewBox="0 0 416 416" aria-hidden="true">
+          <path class="wing-sil-body" d="M 29,83.5 C 62,102.5 107,94.5 148,129.5 L 188,174.5 L 165,207.5 C 149,176.5 109,172.5 82,155.5 C 53,136.5 40,111.5 29,83.5 Z M 48,129.5 Q 61,161.5 73,180.5 C 89,205.5 119,213.5 159,210.5 L 142,180.5 L 130,183.5 Q 91,180.5 71,157.5 Q 58,144.5 48,129.5 Z M 141,76.5 Q 174,93.5 195,142.5 L 175,122.5 Q 161,98.5 141,76.5 Z M 171,223.5 C 114,218.5 71,247.5 53,319.5 Q 71,304.5 105,291.5 C 135,279.5 158,258.5 171,223.5 Z M 173,251.5 Q 159,289.5 122,311.5 L 95,339.5 L 129,320.5 Q 163,299.5 173,251.5 Z M 387,83.5 C 354,102.5 309,94.5 268,129.5 L 228,174.5 L 251,207.5 C 267,176.5 307,172.5 334,155.5 C 363,136.5 376,111.5 387,83.5 Z M 368,129.5 Q 355,161.5 343,180.5 C 327,205.5 297,213.5 257,210.5 L 274,180.5 L 286,183.5 Q 325,180.5 345,157.5 Q 358,144.5 368,129.5 Z M 275,76.5 Q 242,93.5 221,142.5 L 241,122.5 Q 255,98.5 275,76.5 Z M 245,223.5 C 302,218.5 345,247.5 363,319.5 Q 345,304.5 311,291.5 C 281,279.5 258,258.5 245,223.5 Z M 243,251.5 Q 257,289.5 294,311.5 L 321,339.5 L 287,320.5 Q 253,299.5 243,251.5 Z M 195,283.5 L 208,297.5 L 221,283.5 L 208,328.5 Z"/>
+          <path class="wing-sil-core" d="M 208,145.5 C 215,176.5 221,193.5 247,205.5 C 224,216.5 216,235.5 208,276.5 C 200,235.5 192,216.5 169,205.5 C 195,193.5 201,176.5 208,145.5 Z"/>
+        </svg>
+        <span>PKR110 硬件破限 · 梦华萤律生态</span>
+      </p>
+    </div>
   </div>
   <div class="head-right">
     <div class="pill" id="envPill">检测中</div>
+    <button class="icon-btn" id="btnTheme" title="切换漫画原稿/暗夜负片" aria-label="切换明暗主题">
+      <svg id="icoTheme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+    </button>
     <button class="icon-btn power" id="btnReboot" title="重启手机" aria-label="重启手机">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
            stroke-linecap="round" stroke-linejoin="round">
@@ -228,20 +388,36 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   </div>
 </header>
 
-<div class="card" id="rootWarn" style="display:none;border:1px solid rgba(224,125,0,.35)">
+<div id="otaBanner" class="alert-box ota" style="display:none">
+  <b>系统更新补刷引导</b>：已从「梦华萤律」OTA 自检联动跳转。建议直接提取当前槽位或新 OTA 包的原版 DTBO，重新生成并刷入。
+</div>
+<div id="conflictBanner" class="alert-box" style="display:none"></div>
+
+<div class="card" id="rootWarn" style="display:none;border-color:var(--amber)">
   <div class="card-head">
     <div class="card-title" style="color:var(--amber)">需要 root 授权</div>
   </div>
-  <div class="note" style="background:rgba(224,125,0,.09)">
+  <div class="note">
     <div>本机的 SukiSU / KernelSU 对<b>未授权应用隐藏了 su</b>，读不到分区也刷不进。<br><br>
-    打开 <b>SukiSU 管理器 → 超级用户</b>，找到「Ace5Pro dtbo修改工具」打开授权，再回来点下面按钮。<br><br>
+    打开 <b>管理器 → 超级用户</b>，找到「<b>萤律 DTBO</b>」打开授权，再回来点下面按钮。<br><br>
     <b>不想授权也能用</b>：点「本地文件」载入 DTBO → 生成 → 保存，完全不碰 root。</div>
   </div>
   <button class="btn" id="btnRecheck" style="margin-top:10px">重新检测 root</button>
 </div>
 
-<!-- ① 基座镜像 -->
+<!-- ① 基座镜像 & 梦华萤律协同 -->
 <div class="card">
+  <svg class="hero-wing-emblem" viewBox="0 0 416 416" aria-hidden="true">
+    <path class="wing-sil-body" d="M 29,83.5 C 62,102.5 107,94.5 148,129.5 L 188,174.5 L 165,207.5 C 149,176.5 109,172.5 82,155.5 C 53,136.5 40,111.5 29,83.5 Z M 48,129.5 Q 61,161.5 73,180.5 C 89,205.5 119,213.5 159,210.5 L 142,180.5 L 130,183.5 Q 91,180.5 71,157.5 Q 58,144.5 48,129.5 Z M 141,76.5 Q 174,93.5 195,142.5 L 175,122.5 Q 161,98.5 141,76.5 Z M 171,223.5 C 114,218.5 71,247.5 53,319.5 Q 71,304.5 105,291.5 C 135,279.5 158,258.5 171,223.5 Z M 173,251.5 Q 159,289.5 122,311.5 L 95,339.5 L 129,320.5 Q 163,299.5 173,251.5 Z M 387,83.5 C 354,102.5 309,94.5 268,129.5 L 228,174.5 L 251,207.5 C 267,176.5 307,172.5 334,155.5 C 363,136.5 376,111.5 387,83.5 Z M 368,129.5 Q 355,161.5 343,180.5 C 327,205.5 297,213.5 257,210.5 L 274,180.5 L 286,183.5 Q 325,180.5 345,157.5 Q 358,144.5 368,129.5 Z M 275,76.5 Q 242,93.5 221,142.5 L 241,122.5 Q 255,98.5 275,76.5 Z M 245,223.5 C 302,218.5 345,247.5 363,319.5 Q 345,304.5 311,291.5 C 281,279.5 258,258.5 245,223.5 Z M 243,251.5 Q 257,289.5 294,311.5 L 321,339.5 L 287,320.5 Q 253,299.5 243,251.5 Z M 195,283.5 L 208,297.5 L 221,283.5 L 208,328.5 Z"/>
+    <path class="wing-sil-core" d="M 208,145.5 C 215,176.5 221,193.5 247,205.5 C 224,216.5 216,235.5 208,276.5 C 200,235.5 192,216.5 169,205.5 C 195,193.5 201,176.5 208,145.5 Z"/>
+  </svg>
+  <div class="synergy-bar" id="synergyBar">
+    <div class="synergy-txt">
+      <b><span class="synergy-dot" id="tempoDot"></span><span id="tempoTitle">梦华萤律 · 生态协同</span></b>
+      <small id="tempoDesc">萤律管日常闭环调律，DTBO 管底层硬件破限（55W PPS · 7A UFCS · 218Hz）</small>
+    </div>
+    <button type="button" class="mini-btn" id="btnOpenTempo">打开萤律</button>
+  </div>
   <div class="card-head">
     <div class="card-title"><span class="no">1</span>基座镜像</div>
     <div class="card-sub" id="srcTag">尚未载入</div>
@@ -334,7 +510,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
         <input id="term" type="number" min="4400" max="4550" inputmode="numeric" value="4500"><span class="unit">mV</span>
       </div>
       <div class="fld">
-        <div class="fl"><b>温控门槛偏移</b><small>−4 ~ +4℃，只挪降流门槛不改电流；+ 更晚降速但更热<br>配合梦华 Ace 5 Pro 工具箱使用时，建议保持 0℃，由模块统一做闭环温控。</small></div>
+        <div class="fl"><b>温控门槛偏移</b><small>−4 ~ +4℃，只挪降流门槛不改电流；+ 更晚降速但更热<br>配合<b>梦华萤律</b>使用时，建议保持 0℃，由主模块统一做闭环温控。</small></div>
         <div class="stepper">
           <button type="button" class="stepbtn" id="tempMinus" aria-label="降低 1℃">−</button>
           <input id="tempOffset" type="text" value="0" readonly>
@@ -396,21 +572,42 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   </div>
   <div class="ocbody off" id="ocBody">
     <div class="kv" style="border:0;padding:0 0 9px">
-      <span>当前镜像原生档</span><b id="hzNow">载入镜像后显示</b>
+      <span>当前镜像档位</span><b id="hzNow">载入镜像后显示</b>
     </div>
+
+    <div class="seg s2" id="segOcMode" style="margin-bottom:9px">
+      <button type="button" data-ocm="standard" class="on">标准 ≤144Hz（免守护）</button>
+      <button type="button" data-ocm="ad296">超限 AD296（最高 218Hz）</button>
+    </div>
+
+    <div id="ad296OscBox" style="display:none;margin-bottom:9px">
+      <div class="card-head" style="margin:4px 0 6px">
+        <div class="card-title" style="font-size:12px">面板晶振行频基准</div>
+        <div class="card-sub">硬锁安全下限 A4 ≥ 0x4D</div>
+      </div>
+      <div class="seg s2" id="segOsc">
+        <button type="button" data-osc="16770" class="on">标准体质 16770（上限 218Hz）</button>
+        <button type="button" data-osc="17250">高频体质 17250（上限 223Hz）</button>
+      </div>
+    </div>
+
     <div class="hzbox">
-      <input id="hzInput" type="text" placeholder="例如 124,130,144（升序填写）" value="">
+      <input id="hzInput" type="text" placeholder="例如 124,130,144（逗号分隔）" value="">
     </div>
     <div class="note" style="margin-top:8px" id="hzHint">
-      <div>用英文逗号分隔，范围 30–200。<b>144 是这块屏的实用上限</b>，再高面板不一定支持。</div>
+      <div>用英文逗号分隔，范围 30–144。<b>标准模式无需额外后台守护</b>，开箱即用。</div>
     </div>
-    <div class="card-head" style="margin:14px 0 6px">
-      <div class="card-title" style="font-size:12px">按原生档百分比</div>
-      <div class="card-sub">120Hz 为基准</div>
+
+    <div id="hzPctWrap">
+      <div class="card-head" style="margin:14px 0 6px">
+        <div class="card-title" style="font-size:12px">按原生档百分比</div>
+        <div class="card-sub">120Hz 为基准</div>
+      </div>
+      <div class="chips" id="hzPct"></div>
     </div>
-    <div class="chips" id="hzPct"></div>
+
     <div class="card-head" style="margin:14px 0 6px">
-      <div class="card-title" style="font-size:12px">常用组合</div>
+      <div class="card-title" style="font-size:12px" id="hzFixedTitle">常用组合</div>
     </div>
     <div class="chips" id="hzFixed"></div>
   </div>
@@ -453,10 +650,11 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
       <ol class="steps">
         <li><b>准备工作</b><br>需要 root（SukiSU / KernelSU / Magisk 任一）。首次操作建议先确认 fastboot 可用，能刷回原厂 dtbo。</li>
         <li><b>选择基座镜像</b><br>最常用是「本机提取」，直接读当前 dtbo 分区。也可以选本地 dtbo.img，或从 OTA 系统包里提取。</li>
-        <li><b>配置改动</b><br>选充电策略（保守 / 默认 / 激进 / 自定义）和目标 DTB（建议双改）。想精调电流就展开「详细充电策略调整」。</li>
+        <li><b>配置改动</b><br>选充电策略（保守 / 默认 / 激进 / 自定义）、目标 DTB（建议双改）以及可选的「④ 刷新率超频」（标准 ≤144Hz 免守护 / 超限 AD296 最高 218Hz）。</li>
         <li><b>生成 → 刷入</b><br>点「生成镜像」，看日志确认改动条数；无误后点「刷入」，程序会自动备份到 <code>Download/dtbo_backups/</code>。</li>
         <li><b>重启生效</b><br>点右上角的 <b>⏻</b> 重启按钮。不重启改动不会生效。</li>
       </ol>
+      <p><b>超限 AD296 切档小贴士</b><br>① 悬浮窗切档若慢半拍，请在 Scene 等工具中改选 <code>SurfaceFlinger</code> 强制模式（绕过 ColorOS 软切防抖），并停用其他纯 KO 高刷模块防抢档；<br>② 静态 DTBO 无法直接改写面板只读锁相环（<code>P22:E9</code>）：若单刷无后台守护时直点出现 <code>144→130Hz</code> 或 <code>185→170Hz</code>，<b>先顺点一次 <code>165 → 170Hz</code> 拉满锁相后再切目标档即可精准跑满</b>；从高刷热切回 <code>60/120Hz</code> 暂跑 <code>70/140Hz</code> 属 <code>+17.1%</code> 锁相残留，息屏重亮一次即恢复原厂帧率。</p>
       <p class="hi"><b>出问题怎么办</b><br>能进系统：用「备份与恢复」一键还原。<br>进不去系统：<code>fastboot flash dtbo_a 备份文件</code>。</p>
   </div>
 
@@ -477,16 +675,92 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17
   </div>
 </div>
 
+<!-- 关于与开源社区信息（对齐梦华萤律家族卡片） -->
+<div class="card" id="aboutCard">
+  <svg class="hero-wing-emblem" viewBox="0 0 416 416" aria-hidden="true">
+    <path class="wing-sil-body" d="M 29,83.5 C 62,102.5 107,94.5 148,129.5 L 188,174.5 L 165,207.5 C 149,176.5 109,172.5 82,155.5 C 53,136.5 40,111.5 29,83.5 Z M 48,129.5 Q 61,161.5 73,180.5 C 89,205.5 119,213.5 159,210.5 L 142,180.5 L 130,183.5 Q 91,180.5 71,157.5 Q 58,144.5 48,129.5 Z M 141,76.5 Q 174,93.5 195,142.5 L 175,122.5 Q 161,98.5 141,76.5 Z M 171,223.5 C 114,218.5 71,247.5 53,319.5 Q 71,304.5 105,291.5 C 135,279.5 158,258.5 171,223.5 Z M 173,251.5 Q 159,289.5 122,311.5 L 95,339.5 L 129,320.5 Q 163,299.5 173,251.5 Z M 387,83.5 C 354,102.5 309,94.5 268,129.5 L 228,174.5 L 251,207.5 C 267,176.5 307,172.5 334,155.5 C 363,136.5 376,111.5 387,83.5 Z M 368,129.5 Q 355,161.5 343,180.5 C 327,205.5 297,213.5 257,210.5 L 274,180.5 L 286,183.5 Q 325,180.5 345,157.5 Q 358,144.5 368,129.5 Z M 275,76.5 Q 242,93.5 221,142.5 L 241,122.5 Q 255,98.5 275,76.5 Z M 245,223.5 C 302,218.5 345,247.5 363,319.5 Q 345,304.5 311,291.5 C 281,279.5 258,258.5 245,223.5 Z M 243,251.5 Q 257,289.5 294,311.5 L 321,339.5 L 287,320.5 Q 253,299.5 243,251.5 Z M 195,283.5 L 208,297.5 L 221,283.5 L 208,328.5 Z"/>
+    <path class="wing-sil-core" d="M 208,145.5 C 215,176.5 221,193.5 247,205.5 C 224,216.5 216,235.5 208,276.5 C 200,235.5 192,216.5 169,205.5 C 195,193.5 201,176.5 208,145.5 Z"/>
+  </svg>
+  <div class="card-head">
+    <div class="card-title">关于萤律 DTBO</div>
+    <div class="card-sub">Menghua Tempo Ecosystem</div>
+  </div>
+  <div class="about-sub">一加 Ace 5 Pro（PKR110）离线底层硬件破限工坊｜55W PPS · 7A UFCS · 218Hz 真物理高刷 · 免禁 AVB</div>
+
+  <div class="kv"><span>作者</span><b>使一颗心免于哀伤_ (Menghua-ovo)</b></div>
+  <div class="kv"><span>当前版本（点按复制）</span><b class="copy-kv" data-copy="萤律 DTBO v2.0.0 (5)" data-label="版本信息">v2.0.0 (Build 5)</b></div>
+  <div class="kv" style="border-bottom:0;margin-bottom:4px"><span>运行策略与协议</span><b>纯离线无联网权限 · GPL-2.0</b></div>
+
+  <div class="about-row">
+    <div class="about-info">
+      <b>酷安主页 · @使一颗心免于哀伤_</b>
+      <small>coolapk.com/u/2890594</small>
+    </div>
+    <div class="about-btns">
+      <button type="button" class="pill-btn" data-copy="https://www.coolapk.com/u/2890594" data-label="酷安主页链接">复制</button>
+      <button type="button" class="pill-btn accent" data-open="coolmarket://u/2890594" data-fallback="https://www.coolapk.com/u/2890594">打开</button>
+    </div>
+  </div>
+
+  <div class="about-row">
+    <div class="about-info">
+      <b>QQ 交流群 · Project MHT</b>
+      <small>群号 1139289736</small>
+    </div>
+    <div class="about-btns">
+      <button type="button" class="pill-btn" data-copy="1139289736" data-label="QQ 群号">复制群号</button>
+      <button type="button" class="pill-btn accent" data-open="https://qm.qq.com/q/8QIkbbEARG" data-fallback="https://qm.qq.com/q/8QIkbbEARG">加群</button>
+    </div>
+  </div>
+
+  <div class="about-row">
+    <div class="about-info">
+      <b>GitHub 本项目开源仓</b>
+      <small>Menghua-ovo/ace5pro-dtbo-tweaker</small>
+    </div>
+    <div class="about-btns">
+      <button type="button" class="pill-btn" data-copy="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker" data-label="DTBO 工具箱仓库地址">复制</button>
+      <button type="button" class="pill-btn accent" data-open="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker" data-fallback="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker">打开</button>
+    </div>
+  </div>
+
+  <div class="about-row">
+    <div class="about-info">
+      <b>配套主模块 · 梦华萤律</b>
+      <small>Menghua-ovo/menghua-tempo</small>
+    </div>
+    <div class="about-btns">
+      <button type="button" class="pill-btn" data-copy="https://github.com/Menghua-ovo/menghua-tempo" data-label="梦华萤律仓库地址">复制</button>
+      <button type="button" class="pill-btn accent" data-open="https://github.com/Menghua-ovo/menghua-tempo" data-fallback="https://github.com/Menghua-ovo/menghua-tempo">打开</button>
+    </div>
+  </div>
+
+  <div class="about-row">
+    <div class="about-info">
+      <b>关联生态 · 独立 LZ4KDS ZRAM</b>
+      <small>Menghua-ovo/ace5pro-lz4kds-zram</small>
+    </div>
+    <div class="about-btns">
+      <button type="button" class="pill-btn" data-copy="https://github.com/Menghua-ovo/ace5pro-lz4kds-zram" data-label="LZ4KDS 仓库地址">复制</button>
+      <button type="button" class="pill-btn accent" data-open="https://github.com/Menghua-ovo/ace5pro-lz4kds-zram" data-fallback="https://github.com/Menghua-ovo/ace5pro-lz4kds-zram">打开</button>
+    </div>
+  </div>
+
+  <div class="about-foot">
+    致谢：酷安 @方丶黎（早期 55W/144Hz 验证）· Payload-Dumper-Compose · AOSP<br>
+    免费开源软件（AS-IS），严禁倒卖；刷入修改版 DTBO 后严禁回锁 Bootloader
+  </div>
+</div>
+
 <div id="welcome" class="welcome hide">
   <div class="wcard">
-    <div class="wtitle">开始之前</div>
+    <div class="wtitle">萤律 DTBO · 开始之前</div>
     <div class="wbody">
-      <p>刷写 DTBO 有风险，<b>请先确认有 fastboot 环境可回退</b>。</p>
-      <p style="color:var(--red);font-weight:700">刷入修改版 DTBO 后严禁回锁 Bootloader，否则会因 AVB hash 校验失败直接变砖。</p>
-      <p>程序会改写 dtbo 分区。刷入前自动备份到 <code>Download/dtbo_backups/</code>，出问题可用「备份与恢复」还原。</p>
-      <p>需要 root 权限（仅用于读写 dtbo 分区）。没有 root 也能用：载入镜像 → 生成 → 保存。</p>
-      <p>改充电策略可能加速电池老化，请自行评估。</p>
-      <p>完整流程和 AVB 原理在页面底部的「使用教程」「AVB 原理」里，随时可展开。</p>
+      <p><b>双子分工</b>：<b>梦华萤律</b>管日常运行时闭环调律，<b>萤律 DTBO</b> 管底层分区硬件破限（仅限一加 Ace 5 Pro · <code>PKR110</code>）。刷前请先确认具备 <b>fastboot 回退环境</b>。</p>
+      <p style="color:var(--accent-crimson);font-weight:800">刷入修改版 DTBO 后严禁回锁 Bootloader，否则会因 AVB hash 校验失败直接变砖。</p>
+      <p>刷入前会自动备份当前分区到 <code>Download/dtbo_backups/</code> 并回读校验 SHA-256，出问题可在「⑤ 备份与恢复」一键还原。</p>
+      <p><b>超频与 OTA 提示</b>：开启「④ 刷新率超频」时请停用其他第三方屏幕超频模块（防抢档冲突）；系统 OTA 更新会覆盖新槽位 DTBO，更新后从梦华萤律一键跳回本工具补刷即可。</p>
+      <p>修改充电策略可能加速电池老化，配合梦华萤律时建议温控偏移保持 <code>0℃</code>。完整说明随时可在底部「使用教程」「AVB 原理」展开查看。</p>
     </div>
     <button class="btn primary" id="waccept">我已了解，开始使用</button>
   </div>
@@ -527,15 +801,66 @@ var PRESET = {
 };
 
 var state = {
-  hasImage:false, srcName:"", info:null,
+  hasImage:false, srcName:"", info:null, envInfo:null,
   curSlot:"", targetSlot:"", dtb:"both",
   charge:true, pps5A:true, ufcs7A:true, preset:"aggressive", svcOn:false, customOpen:false,
   protocolOrder:[4,1,2,3],
-  oc:false, hz:"",
+  oc:false, ocMode:"standard", oscConst:16770, hz:"",
   generated:false, busy:false
 };
 
 function $(id){ return document.getElementById(id); }
+
+function syncThemeUi(dark){
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  var ico = $("icoTheme");
+  if (ico) {
+    ico.innerHTML = dark
+      ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>'
+      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }
+  try { if (window.AB && AB.setDarkTheme) AB.setDarkTheme(!!dark); } catch (e) {}
+}
+$("btnTheme").addEventListener("click", function(){
+  var nextDark = document.documentElement.getAttribute("data-theme") !== "dark";
+  try { localStorage.setItem("dtbo_theme", nextDark ? "dark" : "light"); } catch (e) {}
+  syncThemeUi(nextDark);
+});
+$("btnOpenTempo").addEventListener("click", function(){
+  try {
+    var r = JSON.parse(AB.openTempo());
+    if (r && r.ok) toast("正在打开梦华萤律…");
+    else toast("未检测到萤律桌面端，已打开项目主页");
+  } catch (e) {
+    toast("无法拉起梦华萤律");
+  }
+});
+document.querySelectorAll("[data-copy]").forEach(function(el){
+  el.addEventListener("click", function(){
+    var txt = el.getAttribute("data-copy") || "";
+    var lb = el.getAttribute("data-label") || "内容";
+    if (!txt) return;
+    var ok = false;
+    try { if (window.AB && AB.copyText) ok = AB.copyText(txt); } catch (e) {}
+    if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+      try { navigator.clipboard.writeText(txt); ok = true; } catch (e2) {}
+    }
+    toast(ok ? ("已复制" + lb) : ("复制失败：" + txt));
+  });
+});
+document.querySelectorAll("[data-open]").forEach(function(el){
+  el.addEventListener("click", function(){
+    var u1 = el.getAttribute("data-open") || "";
+    var u2 = el.getAttribute("data-fallback") || u1;
+    if (!u1) return;
+    try {
+      if (window.AB && AB.openLink) AB.openLink(u1, u2);
+      else window.location.href = u2;
+    } catch (e) {
+      toast("无法打开外部应用");
+    }
+  });
+});
 
 function toggleHelp(which){
   var body = $(which === "guide" ? "helpGuide" : "helpAvb");
@@ -577,11 +902,18 @@ function fmtSize(n){
   if(n<1048576) return (n/1024).toFixed(1)+" KB";
   return (n/1048576).toFixed(2)+" MB";
 }
+function maxOcHz(){
+  if(state.ocMode==="ad296") return Math.floor((state.oscConst+38)/77);
+  return 200;
+}
+function minOcHz(){
+  return state.ocMode==="ad296" ? 60 : 30;
+}
 function parseHzList(s){
-  var out=[];
+  var out=[], lo=minOcHz(), hi=maxOcHz();
   (s||"").split(",").forEach(function(x){
     var v=parseInt(x.trim(),10);
-    if(!isNaN(v)&&v>=30&&v<=200&&out.indexOf(v)<0) out.push(v);
+    if(!isNaN(v)&&v>=lo&&v<=hi&&out.indexOf(v)<0) out.push(v);
   });
   out.sort(function(a,b){return a-b;});
   return out;
@@ -590,11 +922,51 @@ function kv(k,v,cls){ return '<div class="kv"><span>'+k+'</span><b class="'+(cls
 
 function setEnv(json){
   var e=JSON.parse(json);
+  state.envInfo=e;
   var pill=$("envPill");
   if(!e.root){ pill.textContent="未授权"; pill.className="pill bad"; }
   else if(!e.partition){ pill.textContent="无分区"; pill.className="pill bad"; }
   else { pill.textContent="就绪"; pill.className="pill ok"; }
   $("rootWarn").style.display = e.root ? "none" : "block";
+  if ($("otaBanner")) $("otaBanner").style.display = e.fromOta ? "block" : "none";
+
+  var dot = $("tempoDot"), tt = $("tempoTitle"), td = $("tempoDesc"), bt = $("btnOpenTempo");
+  if (e.tempoMod) {
+    dot.className = "synergy-dot ok";
+    tt.textContent = "梦华萤律 · 已协同" + (e.tempoVer ? "（" + e.tempoVer + "）" : "");
+    var ocNote = e.tempoOcRestore
+      ? ("已开启亮屏高刷恢复" + (e.tempoOcStepHz > 0 ? "（跳板 " + e.tempoOcStepHz + "Hz）" : "（超限 >170Hz 建议跳板设 170Hz）"))
+      : "闭环温控已接管；刷入 AD296 高刷后可在萤律开启「亮屏恢复高刷（跳板 170Hz）」";
+    td.textContent = ocNote;
+    bt.textContent = e.tempoApp ? "打开萤律" : "项目主页";
+  } else if (e.tempoApp) {
+    dot.className = "synergy-dot ok";
+    tt.textContent = "萤律桌面端 · 已安装";
+    td.textContent = "授予本应用 Root 后可自动核验主模块闭环温控与高刷恢复状态";
+    bt.textContent = "打开萤律";
+  } else {
+    dot.className = "synergy-dot";
+    tt.textContent = "梦华萤律 · 生态协同";
+    td.textContent = "萤律管日常闭环调律，DTBO 管底层硬件破限（推荐搭配主模块获得闭环控温与高刷恢复）";
+    bt.textContent = "了解萤律";
+  }
+
+  var cb = $("conflictBanner");
+  if (cb) {
+    if (e.conflictOcMod) {
+      cb.textContent = "";
+      var bTag = document.createElement("b");
+      bTag.textContent = "模块冲突提醒：";
+      cb.appendChild(bTag);
+      cb.appendChild(document.createTextNode(
+        "检测到本机已启用独立屏幕超频模块（" + e.conflictOcMod +
+        "）。若刷入「④ 刷新率超频」DTBO，重启前请先在管理器中将其停用，避免双端同时抢占 SurfaceFlinger 导致切档迟钝或异常。"));
+      cb.style.display = "block";
+    } else {
+      cb.style.display = "none";
+    }
+  }
+
   if(e.slot){
     if(!state.curSlot) state.curSlot=e.slot;
   }
@@ -629,8 +1001,20 @@ function renderInfo(info){
   h+=kv("子镜像数",info.entries,"");
   h+=kv("PPS 上限",info.ppsMax>0?info.ppsMax+" mA":"—",info.ppsMax>=5000?"ok":"warn");
   h+=kv("UFCS 上限",info.ufcsOver>0?info.ufcsOver+" mA":"—",info.ufcsOver>=7000?"ok":"warn");
+  var sc = info.ocScheme || "stock";
+  var scTxt = sc==="ad296" ? "超限 AD296" : (sc==="standard" ? "标准 ADFR" : "原厂默认");
+  h+=kv("显示时序",scTxt,sc==="stock"?"":"ok");
   h+=kv("vbmeta",info.avbValid?"完好":"被覆盖（"+info.avbMagic+"）",info.avbValid?"ok":"bad");
   $("imgInfo").innerHTML=h;
+  if(sc==="ad296" && state.ocMode!=="ad296"){
+    state.ocMode="ad296";
+    document.querySelectorAll('#segOcMode button').forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-ocm")==="ad296");
+    });
+    $("ad296OscBox").style.display="block";
+    $("hzPctWrap").style.display="none";
+    $("hzFixedTitle").textContent="AD296 黄金预设组合";
+  }
   renderStat();
 }
 function renderStat(){
@@ -639,7 +1023,8 @@ function renderStat(){
   h+=kv("来源",state.srcName||"—","");
   h+=kv("目标 DTB",state.dtb==="both"?"双改":(state.dtb==="d0"?"仅 DTB0":"仅 DTB1"),"");
   h+=kv("充电",state.charge?(PRESET[state.preset]?PRESET[state.preset].label:state.preset):"不修改",state.charge?"ok":"");
-  h+=kv("超频",state.oc?(hzList.length?hzList.join("/")+" Hz":"未填档位"):"不修改",
+  var ocTag = state.ocMode==="ad296" ? "[超限AD296] " : "[标准] ";
+  h+=kv("超频",state.oc?(hzList.length?ocTag+hzList.join("/")+" Hz":ocTag+"未填档位"):"不修改",
          state.oc?(hzList.length?"ok":"bad"):"");
   h+=kv("刷入目标",(state.targetSlot||"—").replace("_","").toUpperCase()+" 槽","");
   h+=kv("生成状态",state.generated?"已生成":"未生成",state.generated?"ok":"warn");
@@ -845,38 +1230,83 @@ function renderProto(){
   });
 }
 
-/* ===== 超频 UI ===== */
+/* ===== 超频 UI（标准 ≤144Hz / 超限 AD296 ≤218Hz 双模式） ===== */
 function syncOc(){
   $("ocChk").classList.toggle("on",state.oc);
   $("ocBody").classList.toggle("off",!state.oc);
+  document.querySelectorAll('#segOcMode button').forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-ocm")===state.ocMode);
+  });
+  document.querySelectorAll('#segOsc button').forEach(function(b){
+    b.classList.toggle("on", parseInt(b.getAttribute("data-osc"),10)===state.oscConst);
+  });
+  var isAd = (state.ocMode==="ad296");
+  $("ad296OscBox").style.display = isAd ? "block" : "none";
+  $("hzPctWrap").style.display = isAd ? "none" : "block";
+  $("hzInput").placeholder = isAd
+    ? "例如 60,90,120,144,165,170,185,218"
+    : "例如 124,130,144（逗号分隔）";
+  $("hzFixedTitle").textContent = isAd ? "AD296 黄金预设组合" : "常用组合";
+  renderHzNow();
   renderStat(); resetGenerated();
 }
 $("ocChk").addEventListener("click",function(){ state.oc=!state.oc; syncOc(); });
+document.querySelectorAll('#segOcMode button').forEach(function(b){
+  b.addEventListener("click",function(){
+    var m=b.getAttribute("data-ocm")==="ad296"?"ad296":"standard";
+    if(state.ocMode===m) return;
+    state.ocMode=m;
+    var defHz = (m==="ad296") ? "60,90,120,144,165,170,185,"+maxOcHz() : "60,90,120,130,141,144";
+    $("hzInput").value=defHz;
+    state.hz=defHz;
+    syncOc();
+  });
+});
+document.querySelectorAll('#segOsc button').forEach(function(b){
+  b.addEventListener("click",function(){
+    var osc=parseInt(b.getAttribute("data-osc"),10)===17250?17250:16770;
+    if(state.oscConst===osc) return;
+    state.oscConst=osc;
+    syncOc();
+  });
+});
 
 /* 按原生档百分比生成快捷（基准固定 120Hz，不随已超频镜像漂移） */
 var OC_BASE = 120;
 function renderHzChips(){
-  var pct=[["105%",105],["110%",110],["115%",115],["120%",120],["125%",125],["130%",130]];
-  $("hzPct").innerHTML = pct.map(function(p){
-    var hz = Math.round(OC_BASE * p[1] / 100);
-    return '<div class="tchip" data-pct="'+p[1]+'">'+p[0]+' · '+hz+'Hz</div>';
-  }).join("");
-  $("hzPct").querySelectorAll('.tchip').forEach(function(el){
-    el.addEventListener("click",function(){
-      var p=parseInt(el.getAttribute("data-pct"),10);
-      var hz=Math.round(OC_BASE*p/100);
-      var cur=parseHzList($("hzInput").value);
-      if(cur.indexOf(hz)<0) cur.push(hz);
-      cur.sort(function(a,b){return a-b;});
-      $("hzInput").value=cur.join(",");
-      state.hz=$("hzInput").value; state.oc=true; syncOc();
+  var isAd = (state.ocMode==="ad296");
+  var hi = maxOcHz();
+  if(!isAd){
+    var pct=[["105%",105],["110%",110],["115%",115],["120%",120],["125%",125],["130%",130]];
+    $("hzPct").innerHTML = pct.map(function(p){
+      var hz = Math.round(OC_BASE * p[1] / 100);
+      return '<div class="tchip" data-pct="'+p[1]+'">'+p[0]+' · '+hz+'Hz</div>';
+    }).join("");
+    $("hzPct").querySelectorAll('.tchip').forEach(function(el){
+      el.addEventListener("click",function(){
+        var p=parseInt(el.getAttribute("data-pct"),10);
+        var hz=Math.round(OC_BASE*p/100);
+        var cur=parseHzList($("hzInput").value);
+        if(cur.indexOf(hz)<0) cur.push(hz);
+        cur.sort(function(a,b){return a-b;});
+        $("hzInput").value=cur.join(",");
+        state.hz=$("hzInput").value; state.oc=true; renderStat(); resetGenerated();
+      });
     });
-  });
-  var fixed=[
+  }
+  var topHz = hi >= 223 ? 223 : 218;
+  var fixed = isAd ? [
+    ["精选全能 8 档 (含Scene 60Hz)", "60,90,120,144,165,170,185,"+topHz],
+    ["无60精简 7 档 (90~"+topHz+")", "90,120,144,165,170,185,"+topHz],
+    ["甜点高刷 (60/90/120/144/165/185)", "60,90,120,144,165,170,185"],
+    ["均衡 165Hz (60/90/120/144/165)", "60,90,120,144,165"],
+    ["清空", ""]
+  ] : [
     ["60/90/120/130/141/144","60,90,120,130,141,144"],
     ["120/130/141/144","120,130,141,144"],
     ["60/90/120/124/130/141/144","60,90,120,124,130,141,144"],
-    ["清空",""]];
+    ["清空",""]
+  ];
   $("hzFixed").innerHTML = fixed.map(function(f){
     return '<div class="tchip" data-hz="'+f[1]+'">'+f[0]+'</div>';
   }).join("");
@@ -885,17 +1315,37 @@ function renderHzChips(){
       var hz=el.getAttribute("data-hz");
       $("hzInput").value=hz; state.hz=hz;
       state.oc = !!hz;
-      syncOc();
+      $("ocChk").classList.toggle("on",state.oc);
+      $("ocBody").classList.toggle("off",!state.oc);
+      renderStat(); resetGenerated();
     });
   });
 }
 function renderHzNow(){
   var list = (state.info && state.info.hz) ? state.info.hz : [];
-  if(!list.length){ $("hzNow").textContent="未识别"; return; }
-  $("hzNow").textContent = list.join(" / ") + " Hz";
-  var mx = Math.max.apply(null, list);
-  $("hzHint").innerHTML = '<div>当前最高 <b>'+mx+' Hz</b>。用英文逗号分隔，范围 30–200。<br>'+
-    '新档位会从最高档派生，并补齐 ADFR 切档命令。<b>建议先只加一个 144 试</b>。</div>';
+  var sc = (state.info && state.info.ocScheme) ? state.info.ocScheme : "stock";
+  var scLabel = sc==="ad296" ? "（已含 AD296）" : (sc==="standard" ? "（标准超频）" : "");
+  if(!list.length){
+    $("hzNow").textContent = state.hasImage ? "未识别" : "载入镜像后显示";
+  } else {
+    $("hzNow").textContent = list.join(" / ") + " Hz" + scLabel;
+  }
+  if(state.ocMode==="ad296"){
+    var hi = maxOcHz();
+    var stdBaseWarn = (sc==="standard")
+      ? '<span style="color:var(--accent-crimson);font-weight:700">⚠ 基座兼容提醒：当前镜像曾被旧版「标准模式」修改（已移除原厂 <code>sdc_fhd_120</code> 基准节点）。生成超限 AD296 前，请先从「⑤ 备份与恢复」还原原厂 DTBO，或用「从系统包提取」载入原版 DTBO！</span><br>'
+      : '';
+    $("hzHint").innerHTML = '<div>' + stdBaseWarn +
+      '<b>超限 AD296 真物理高刷（上限 '+hi+'Hz）</b>：解锁面板 DDIC 主分频器 + SM8750 D-PHY v4 逐档重算 + 全亮度 PWM Mode 2 命令覆盖。<br>' +
+      '① <b>首槽自动锁定原厂 120Hz</b>（杜绝冷启开机动画花屏），60/90Hz 直通原厂原生时序（零花屏，且保留 60Hz 可正常显示 Scene 切档滑条）；<br>' +
+      '② 含 <b>&gt;170Hz</b> 时自动补齐 <b>165/170Hz</b> 硬件 FLL 锁相桥接档；息屏/指纹解锁后默认回落 120/170Hz，建议配合<b>梦华萤律</b>开启高刷自动恢复（跳板档设 <code>170Hz</code>）；<br>' +
+      '③ 系统开发者选项原生绿字浮窗受内核封顶只显示 120（请用 Scene / UFO Test 核验）；185~'+hi+'Hz 下因单行充电时间缩短，物理亮度与暖度高于 120Hz 属面板正常物理特性；<br>' +
+      '④ <b>单刷跨档切满技巧</b>：静态 DTBO 无法硬写面板只读锁相环（<code>P22:E9</code>），未配后台守护直跳若遇 <code>144→130 / 185→170Hz</code>，<b>先顺点 <code>165 → 170Hz</code> 拉满锁相再切目标档即精准跑满</b>；高刷热切回 <code>60/120Hz</code> 暂跑 <code>70/140Hz</code> 属 +17.1% 锁相残留（息屏重亮即复位）；Scene 建议选 <code>SurfaceFlinger</code> 模式切档更跟手。</div>';
+  } else {
+    var mx = list.length ? Math.max.apply(null, list) : 120;
+    $("hzHint").innerHTML = '<div><b>标准 ADFR 模式（推荐 ≤144Hz · 免后台守护）</b>：当前镜像最高 <b>'+mx+' Hz</b>。<br>' +
+      '从原厂 <code>oplus_fhd_120</code> 派生并补齐 ADFR 切档索引命令，单刷 DTBO 即可使用（物理受原厂分频器限制最高约 141Hz）。</div>';
+  }
   renderHzChips();
 }
 $("hzInput").addEventListener("input",function(){ state.hz=this.value; resetGenerated(); });
@@ -983,14 +1433,23 @@ function validateHzInput(){
   if(!state.oc) return "";
   var s=(state.hz||"").trim();
   if(!s) return "请填写刷新率档位，如 144";
+  var lo=minOcHz(), hi=maxOcHz();
   var parts=s.split(",");
+  var hasAbove120=false;
   for(var i=0;i<parts.length;i++){
     var t=parts[i].trim();
     if(!t) continue;
     var v=parseInt(t,10);
-    if(isNaN(v)||String(v)!==t||v<30||v>200)
-      return "刷新率必须是 30–200 的整数："+t;
+    if(isNaN(v)||String(v)!==t||v<lo||v>hi)
+      return "刷新率必须是 "+lo+"–"+hi+" 的整数："+t;
+    if(state.ocMode==="ad296"){
+      if(v!==60&&v!==90&&v!==120&&v<125)
+        return "超限模式低于 125Hz 仅支持原厂 60 / 90 / 120 档："+t;
+      if(v>120) hasAbove120=true;
+    }
   }
+  if(state.ocMode==="ad296" && !hasAbove120)
+    return "超限 AD296 模式请至少包含一个 >120Hz 的超频档位（如 144,165,185,218）";
   return "";
 }
 
@@ -1028,13 +1487,15 @@ $("btnBuild").addEventListener("click",function(){
     dtb1: state.dtb!=="d0",
     protocolOrder: state.protocolOrder.join(","),
     oc: state.oc,
+    ocMode: state.ocMode,
+    oscConst: state.oscConst,
     hz: hzList
   };
 
   busy(true,"生成中…");
   log("开始生成：策略="+(PRESET[state.preset]||{}).label+
       "  DTB="+(state.dtb==="both"?"双改":state.dtb.toUpperCase())+
-      (state.oc?"  超频="+hzList.join("/"):"  超频=关"));
+      (state.oc?"  超频["+(state.ocMode==="ad296"?"超限AD296":"标准")+"]="+hzList.join("/"):"  超频=关"));
   AB.build(JSON.stringify(opts));
 });
 
@@ -1047,6 +1508,9 @@ function handleBuildResult(o){
   $("genState").textContent="已生成";
   log("改动 "+o.changed+" 处（已重建 FDT）");
   if(o.ocAdded||o.ocUpdated) log("超频：新增 "+o.ocAdded+" 档，更新 "+o.ocUpdated+" 档");
+  if(o.warnings && o.warnings.length){
+    o.warnings.forEach(function(w){ log("⚠ " + w); });
+  }
   log("DTBO total="+o.total+"  镜像 "+fmtSize(o.size));
   if(o.avbFixed) log("vbmeta 已重摆位到 0x"+o.avbNewOff.toString(16).toUpperCase());
   log("AVB 有效="+o.avbValid);
@@ -1058,6 +1522,9 @@ function handleBuildResult(o){
   }
   renderStat();
   log("");
+  if(state.oc && o.ocMode==="ad296"){
+    log("★ AD296 切档提示：重启前请确认已停用其他屏幕超频 .ko 模块；重启后首次切 >144Hz 建议先顺点 165 → 170Hz 拉满锁相再切目标档（或在梦华萤律开启高刷恢复并将跳板档设为 170Hz；Scene 选 SurfaceFlinger 模式更跟手）。");
+  }
   log("★ 生成完成。刷入后请点击右上角的 ⏻ 重启按钮重启手机，改动才会生效。");
   toast("生成完成，刷入后点右上角 ⏻ 重启");
 }
@@ -1093,6 +1560,7 @@ $("btnReboot").addEventListener("click",function(){
 });
 
 (function init(){
+  syncThemeUi(document.documentElement.getAttribute("data-theme") === "dark");
   var hdr=document.querySelector('header');
   if(hdr){
     window.addEventListener('scroll',function(){

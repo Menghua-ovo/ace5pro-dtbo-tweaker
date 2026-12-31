@@ -78,15 +78,10 @@ public class MainActivity extends Activity {
             otaFromMht = true;
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        if (Build.VERSION.SDK_INT >= 23) {
-            // 亮色主题：状态栏白底 + 深色图标
-            getWindow().getDecorView().setSystemUiVisibility(
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        }
-        if (Build.VERSION.SDK_INT >= 21) {
-            getWindow().setStatusBarColor(0xFFFFFFFF);
-            getWindow().setNavigationBarColor(0xFFF7F7F7);
-        }
+        boolean sysNight = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        applySystemBars(sysNight);
 
         // 启动时清掉上次提取遗留的临时文件（可能有几个 GB）
         new Thread(new Runnable() {
@@ -110,7 +105,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
 
-        web.setBackgroundColor(0xFFF7F7F7);
+        web.setBackgroundColor(sysNight ? 0xFF101115 : 0xFFF6F5EF);
         web.setWebViewClient(new WebViewClient(){
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
@@ -147,18 +142,120 @@ public class MainActivity extends Activity {
     private boolean handleNavigation(String url) {
         if (url == null) return true;
         if (url.startsWith("file:///android_asset/")) return false;
-        try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Exception e) {
-            android.util.Log.w("A5P", "无法用系统浏览器打开链接: " + url);
-        }
+        tryOpenExternal(url);
         return true;
     }
 
+    private boolean tryOpenExternal(String url) {
+        if (url == null || url.trim().isEmpty()) return false;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Exception e) {
+            android.util.Log.w("A5P", "无法打开外部链接: " + url);
+            return false;
+        }
+    }
+
+    private void applySystemBars(boolean dark) {
+        int bg = dark ? 0xFF101115 : 0xFFF6F5EF;
+        if (Build.VERSION.SDK_INT >= 21) {
+            getWindow().setStatusBarColor(bg);
+            getWindow().setNavigationBarColor(bg);
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            int flags = getWindow().getDecorView().getSystemUiVisibility();
+            if (dark) {
+                flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= 26)
+                    flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            } else {
+                flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= 26)
+                    flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            getWindow().getDecorView().setSystemUiVisibility(flags);
+        }
+        if (web != null) web.setBackgroundColor(bg);
+    }
+
+    private String findTempoLaunchPkg() {
+        String[] pkgs = {"com.menghua.tempo", "com.menghua.ace5pro"};
+        android.content.pm.PackageManager pm = getPackageManager();
+        if (pm == null) return "";
+        for (String pkg : pkgs) {
+            try {
+                if (pm.getLaunchIntentForPackage(pkg) != null) return pkg;
+            } catch (Exception ignored) {}
+        }
+        return "";
+    }
+
+    private String buildEnvJson() {
+        boolean root = hasRoot();
+        String part = root ? detectPartition() : "";
+        String slot = root ? slotSuffix() : "";
+        String tempoAppPkg = findTempoLaunchPkg();
+        boolean tempoModActive = false;
+        String tempoModVer = "";
+        boolean tempoOcRestore = false;
+        int tempoOcStepHz = 0;
+        String conflictOcMod = "";
+
+        if (root) {
+            String[] probe = sh(
+                    "for d in /data/adb/modules/menghua_tempo /data/adb/modules/menghua_ace5pro; do " +
+                    "if [ -d \"$d\" ] && [ ! -e \"$d/disable\" ] && [ ! -e \"$d/remove\" ]; then " +
+                    "v=$(grep '^version=' \"$d/module.prop\" 2>/dev/null | head -n1 | cut -d= -f2-); " +
+                    "c=\"$d/menghua_tempo.conf\"; [ -f \"$c\" ] || c=\"$d/menghua_ace5pro.conf\"; " +
+                    "r=$(grep '^DISPLAY_OC_RESTORE_ENABLE=' \"$c\" 2>/dev/null | tail -n1 | cut -d= -f2-); " +
+                    "s=$(grep '^DISPLAY_OC_STEP_HZ=' \"$c\" 2>/dev/null | tail -n1 | cut -d= -f2-); " +
+                    "echo \"TEMPO|$v|$r|$s\"; break; fi; done; " +
+                    "for m in /data/adb/modules/pkr110_pure_ko_oc /data/adb/modules/universal_display_oc; do " +
+                    "if [ -d \"$m\" ] && [ ! -e \"$m/disable\" ] && [ ! -e \"$m/remove\" ]; then " +
+                    "echo \"CONFLICT|$(basename \"$m\")\"; break; fi; done");
+            if ("0".equals(probe[0]) && probe[1] != null) {
+                for (String ln : probe[1].split("\n")) {
+                    String t = ln.trim();
+                    if (t.startsWith("TEMPO|")) {
+                        tempoModActive = true;
+                        String[] cols = t.split("\\|", -1);
+                        if (cols.length > 1) tempoModVer = cols[1].trim();
+                        if (cols.length > 2) tempoOcRestore = "1".equals(cols[2].trim());
+                        if (cols.length > 3) {
+                            try { tempoOcStepHz = Integer.parseInt(cols[3].trim()); }
+                            catch (Exception ignored) {}
+                        }
+                    } else if (t.startsWith("CONFLICT|")) {
+                        String[] cols = t.split("\\|", -1);
+                        if (cols.length > 1)
+                            conflictOcMod = cols[1].trim().replaceAll("[^A-Za-z0-9._-]", "");
+                    }
+                }
+            }
+        }
+
+        StringBuilder sb = new StringBuilder("{");
+        sb.append("\"root\":").append(root);
+        sb.append(",\"model\":").append(q(Build.MODEL));
+        sb.append(",\"release\":").append(q(Build.VERSION.RELEASE));
+        sb.append(",\"partition\":").append(q(part));
+        sb.append(",\"slot\":").append(q(slot));
+        sb.append(",\"tempoApp\":").append(!tempoAppPkg.isEmpty());
+        sb.append(",\"tempoMod\":").append(tempoModActive);
+        sb.append(",\"tempoVer\":").append(q(tempoModVer));
+        sb.append(",\"tempoOcRestore\":").append(tempoOcRestore);
+        sb.append(",\"tempoOcStepHz\":").append(tempoOcStepHz);
+        sb.append(",\"conflictOcMod\":").append(q(conflictOcMod));
+        sb.append(",\"fromOta\":").append(otaFromMht);
+        sb.append("}");
+        return sb.toString();
+    }
+
     private static String otaHintJson() {
-        return "{\"msg\":" + q("检测到系统 OTA 后跳转，建议先从本机或新 OTA 包重新提取 DTBO 并生成刷入") + "}";
+        return "{\"msg\":" + q("已从「梦华萤律」OTA 自检联动拉起：建议先从本机当前槽位或新 OTA 包提取原版 DTBO，重新生成并刷入") + "}";
     }
 
     // ------------------------------------------------------------ 底层
@@ -715,30 +812,94 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String env() {
-            String part = detectPartition();
-            StringBuilder sb = new StringBuilder("{");
-            sb.append("\"root\":").append(hasRoot());
-            sb.append(",\"model\":").append(q(Build.MODEL));
-            sb.append(",\"release\":").append(q(Build.VERSION.RELEASE));
-            sb.append(",\"partition\":").append(q(part));
-            sb.append(",\"slot\":").append(q(slotSuffix()));
-            sb.append("}");
-            return sb.toString();
+            return buildEnvJson();
         }
 
         /** 重新检测 root（用户授权后点按钮触发） */
         @JavascriptInterface
         public String recheck() {
             resetSu();
-            String part = detectPartition();
-            StringBuilder sb = new StringBuilder("{");
-            sb.append("\"root\":").append(hasRoot());
-            sb.append(",\"model\":").append(q(Build.MODEL));
-            sb.append(",\"release\":").append(q(Build.VERSION.RELEASE));
-            sb.append(",\"partition\":").append(q(part));
-            sb.append(",\"slot\":").append(q(slotSuffix()));
-            sb.append("}");
-            return sb.toString();
+            return buildEnvJson();
+        }
+
+        /** 同步原生状态栏/导航栏明暗主题 */
+        @JavascriptInterface
+        public void setDarkTheme(final boolean dark) {
+            ui.post(new Runnable() {
+                public void run() { applySystemBars(dark); }
+            });
+        }
+
+        /** 原生剪贴板复制（规避 file:// WebView navigator.clipboard 权限限制） */
+        @JavascriptInterface
+        public boolean copyText(final String text) {
+            if (text == null) return false;
+            ui.post(new Runnable() {
+                public void run() {
+                    try {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("萤律 DTBO", text));
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.w("A5P", "复制剪贴板失败: " + e.getMessage());
+                    }
+                }
+            });
+            return true;
+        }
+
+        /** 打开外部深链（如 coolmarket://），未安装目标客户端时自动回退网页链接 */
+        @JavascriptInterface
+        public boolean openLink(final String primaryUrl, final String fallbackUrl) {
+            ui.post(new Runnable() {
+                public void run() {
+                    if (tryOpenExternal(primaryUrl)) return;
+                    if (fallbackUrl != null && !fallbackUrl.equals(primaryUrl)) {
+                        tryOpenExternal(fallbackUrl);
+                    }
+                }
+            });
+            return true;
+        }
+
+        /** 一键拉起配套「萤律」桌面端（未安装时跳转项目主页） */
+        @JavascriptInterface
+        public String openTempo() {
+            final String pkg = findTempoLaunchPkg();
+            if (!pkg.isEmpty()) {
+                ui.post(new Runnable() {
+                    public void run() {
+                        try {
+                            Intent li = getPackageManager().getLaunchIntentForPackage(pkg);
+                            if (li != null) {
+                                li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(li);
+                            }
+                        } catch (Exception e) {
+                            android.util.Log.w("A5P", "拉起萤律失败: " + e.getMessage());
+                        }
+                    }
+                });
+                return "{\"ok\":true,\"via\":\"app\"}";
+            }
+            if (hasRoot()) {
+                String[] r = sh("pm path com.menghua.tempo 2>/dev/null || pm path com.menghua.ace5pro 2>/dev/null");
+                if ("0".equals(r[0]) && r[1] != null && r[1].contains("package:")) {
+                    final String target = r[1].contains("com.menghua.tempo")
+                            ? "com.menghua.tempo/.MainActivity"
+                            : "com.menghua.ace5pro/.MainActivity";
+                    sh("am start -n " + target + " >/dev/null 2>&1");
+                    return "{\"ok\":true,\"via\":\"am\"}";
+                }
+            }
+            ui.post(new Runnable() {
+                public void run() {
+                    handleNavigation("https://github.com/Menghua-ovo/menghua-tempo");
+                }
+            });
+            return "{\"ok\":false,\"via\":\"web\"}";
         }
 
         /** 列出可用槽位 */
@@ -849,6 +1010,7 @@ public class MainActivity extends Activity {
                     return "{\"ok\":false,\"msg\":\"镜像没有 DTB 条目\"}";
                 int ppsMax = -1;
                 int ufcsOv = -1;
+                String ocScheme = "stock";
                 java.util.List<Integer> hz = new ArrayList<>();
                 for (int ei = 0; ei < t.entries.length; ei++) {
                     DtboTool.Node root = DtboTool.parseFdt(img, t.entries[ei].off);
@@ -858,6 +1020,9 @@ public class MainActivity extends Activity {
                     int uo = ufcs == null ? -1 : val(ufcs, "oplus,ufcs_ibat_over_third");
                     if (pm > ppsMax) ppsMax = pm;
                     if (uo > ufcsOv) ufcsOv = uo;
+                    String sc = DtboTool.detectOcScheme(root);
+                    if ("ad296".equals(sc)) ocScheme = "ad296";
+                    else if ("standard".equals(sc) && "stock".equals(ocScheme)) ocScheme = "standard";
                     java.util.List<Integer> oneHz = DtboTool.listRefreshRates(root);
                     for (Integer h : oneHz)
                         if (h != null && !hz.contains(h)) hz.add(h);
@@ -875,6 +1040,7 @@ public class MainActivity extends Activity {
                 sb.append(",\"avbValid\":").append(ai.oldValid);
                 sb.append(",\"avbMagic\":").append(q(ai.oldMagic));
                 sb.append(",\"avbWillMove\":").append(ai.moved);
+                sb.append(",\"ocScheme\":").append(q(ocScheme));
                 sb.append(",\"hz\":[");
                 for (int i = 0; i < hz.size(); i++) {
                     if (i > 0) sb.append(',');
@@ -953,6 +1119,12 @@ public class MainActivity extends Activity {
 
                 boolean doCharge = !"none".equals(jo.optString("charge", "on"));
                 boolean doOc = jo.optBoolean("oc", false);
+                String ocMode = "ad296".equals(jo.optString("ocMode", "standard")) ? "ad296" : "standard";
+                int oscConst = jo.optInt("oscConst", 16770);
+                if (oscConst != 17250) oscConst = 16770;
+                int maxAllowedHz = "ad296".equals(ocMode) ? ((oscConst + 38) / 0x4D) : 200;
+                int minAllowedHz = "ad296".equals(ocMode) ? 60 : 30;
+
                 JSONArray hzArr = jo.optJSONArray("hz");
                 int[] hzList = new int[hzArr == null ? 0 : hzArr.length()];
                 for (int i = 0; i < hzList.length; i++) hzList[i] = hzArr.optInt(i, 0);
@@ -960,15 +1132,17 @@ public class MainActivity extends Activity {
                 if (!doCharge && !doOc)
                     return "{\"ok\":false,\"msg\":\"请至少选择一项要做的改动\"}";
                 if (doOc && hzList.length == 0)
-                    return "{\"ok\":false,\"msg\":\"刷新率档位为空，请填写如 144,120,90\"}";
+                    return "{\"ok\":false,\"msg\":\"刷新率档位为空，请填写目标刷新率\"}";
                 for (int hz : hzList) {
-                    if (hz < 30 || hz > 200)
-                        return "{\"ok\":false,\"msg\":" + q("刷新率档位超出范围（30–200 Hz）：" + hz) + "}";
+                    if (hz < minAllowedHz || hz > maxAllowedHz)
+                        return "{\"ok\":false,\"msg\":" + q("刷新率档位超出当前模式安全范围（"
+                                + minAllowedHz + "–" + maxAllowedHz + " Hz）：" + hz) + "}";
                 }
                 if (!o.dtb0 && !o.dtb1)
                     return "{\"ok\":false,\"msg\":\"至少选择一个目标 DTB\"}";
 
                 List<String> log = new ArrayList<>();
+                List<String> uniqWarnings = new ArrayList<>();
                 int changed = 0;
                 int ocAdded = 0, ocUpdated = 0, ocSkipped = 0;
 
@@ -985,12 +1159,18 @@ public class MainActivity extends Activity {
                         log.add("DTB" + i + " 充电改动 " + c + " 处");
                     }
                     if (doOc) {
-                        DtboTool.OcResult r = DtboTool.addRefreshRates(trees[i], hzList);
+                        DtboTool.OcResult r = "ad296".equals(ocMode)
+                                ? DtboTool.applyAd296Overclock(trees[i], hzList, oscConst)
+                                : DtboTool.addRefreshRates(trees[i], hzList);
                         ocAdded += r.added;
                         ocUpdated += r.updated;
                         ocSkipped += r.skipped;
-                        for (String w : r.warnings) log.add("DTB" + i + " " + w);
-                        log.add("DTB" + i + " 超频新增 " + r.added + " 档、更新 " + r.updated + " 档"
+                        for (String w : r.warnings) {
+                            log.add("DTB" + i + " " + w);
+                            if (w != null && !uniqWarnings.contains(w)) uniqWarnings.add(w);
+                        }
+                        log.add("DTB" + i + ("ad296".equals(ocMode) ? " [超限AD296] " : " [标准ADFR] ")
+                                + "超频新增 " + r.added + " 档、更新 " + r.updated + " 档"
                                 + (r.skipped > 0 ? "、跳过 " + r.skipped + " 档" : ""));
                     }
                 }
@@ -1069,6 +1249,13 @@ public class MainActivity extends Activity {
                     }
                     sb.append(",\"hzAfter\":").append(q(hb.toString()));
                 }
+                sb.append(",\"ocMode\":").append(q(ocMode));
+                sb.append(",\"warnings\":[");
+                for (int wi = 0; wi < uniqWarnings.size(); wi++) {
+                    if (wi > 0) sb.append(',');
+                    sb.append(q(uniqWarnings.get(wi)));
+                }
+                sb.append("]");
                 StringBuilder lg = new StringBuilder();
                 for (String s : log) lg.append(s).append("; ");
                 sb.append(",\"log\":").append(q(lg.toString()));

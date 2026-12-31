@@ -935,17 +935,36 @@ public final class DtboTool {
         }
     }
 
-    /** 列出镜像里现有的刷新率档位（升序去重） */
+    /** 列出镜像里现有的刷新率档位（优先读节点 framerate 属性，回退节点名，升序去重） */
     public static java.util.List<Integer> listRefreshRates(Node root) {
         java.util.List<Integer> out = new ArrayList<>();
         Node tim = findTimings(root);
         if (tim == null) return out;
         for (Node c : tim.children) {
-            int hz = hzFromNodeName(c.name);
+            int hz = framerateOf(c);
+            if (hz <= 0) hz = hzFromNodeName(c.name);
             if (hz > 0 && !out.contains(hz)) out.add(hz);
         }
         java.util.Collections.sort(out);
         return out;
+    }
+
+    /** 识别当前镜像里的超频方案类型：ad296 / standard / stock */
+    public static String detectOcScheme(Node root) {
+        Node tim = findTimings(root);
+        if (tim == null) return "stock";
+        boolean hasStandardOc = false;
+        for (Node c : tim.children) {
+            if (c.prop("menghua-ad296-oc") != null || c.prop("fy-oc-mark") != null
+                    || c.name.startsWith("timing@mht_ad296_") || c.name.startsWith("timing@fy_oc_")) {
+                return "ad296";
+            }
+            int hz = framerateOf(c);
+            if (hz > 120 && c.name.startsWith("timing@oplus_fhd_")) {
+                hasStandardOc = true;
+            }
+        }
+        return hasStandardOc ? "standard" : "stock";
     }
 
     public static final class OcResult {
@@ -1092,6 +1111,531 @@ public final class DtboTool {
     private static int framerateOf(Node nd) {
         Prop p = nd.prop("qcom,mdss-dsi-panel-framerate");
         return (p == null || p.data.length < 4) ? 0 : rd32(p.data, 0);
+    }
+
+    // ================================================================
+    // 超限模式（AD296 真物理 144–218/223Hz 超频引擎）
+    // - 首槽锁定原厂 timing@sdc_fhd_120（100% 杜绝开机动画冷启动花屏）
+    // - 60/90Hz 直通原厂原生 timing@sdc_fhd_60/90（零花屏，且满足 Scene 显隐条件）
+    // - >170Hz 自动补齐 165/170Hz 物理 MIPI 时钟 FLL 锁相桥接档
+    // - SM8750 D-PHY v4 20-bit 定点实时计算 14B PHY 时序
+    // - 双槽同步写入 P1F:A4[0..1] / P1F:A5[0..1] 并覆盖全部 PWM Mode 1/2 切频替换命令集
+    // - 清零 18 组 adfr/hpwm/bigdc min-fps P2D:83/84 消除高频底边横亮线
+    // - 硬锁安全分频下限 A4 >= 0x4D，封死 <=0x4C 像素电容欠放延迟残影区
+    // ================================================================
+
+    private static final byte[] AD296_HEAD_SIG  = hexToBytes("39000040000004ff5aa51f");
+    private static final byte[] AD296_TAIL_SIG  = hexToBytes("39000000000004ff5aa500");
+    private static final byte[] LP_STATE_BYTES  = "dsi_lp_mode\0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    private static final byte[] AD296_MARK_VAL  = "menghua-dtbo-ad296-v1\0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    /** 扫描 DSI 命令字节流定位末尾 0x29 (Display On) 数据包的起始偏移（兼容 ColorOS 15–17 任意 wait/short-write 编码） */
+    private static int findDisplayOnTailOffset(byte[] cmd) {
+        if (cmd == null || cmd.length < 8) return -1;
+        int pos = 0;
+        int lastPktOff = -1;
+        int lastPktCmd = -1;
+        while (pos + 7 <= cmd.length) {
+            int plen = ((cmd[pos + 5] & 0xFF) << 8) | (cmd[pos + 6] & 0xFF);
+            if (plen <= 0 || pos + 7 + plen > cmd.length) return -1;
+            lastPktOff = pos;
+            lastPktCmd = cmd[pos + 7] & 0xFF;
+            pos += 7 + plen;
+        }
+        return (pos == cmd.length && lastPktCmd == 0x29) ? lastPktOff : -1;
+    }
+
+    private static final String[] PWM_REPLACE_CMD_PROPS = {
+            "qcom,mdss-dsi-aod-off-pwm-mode1-command",
+            "qcom,mdss-dsi-aod-off-pwm-mode2-command",
+            "qcom,mdss-dsi-aod-off-compensation-command",
+            "qcom,mdss-dsi-pwm-timing-switch-l1-command",
+            "qcom,mdss-dsi-pwm-timing-switch-l2-command",
+            "qcom,mdss-dsi-pwm-timing-switch-l3-command",
+            "qcom,mdss-dsi-timming-switch-pwm-mode1-command",
+            "qcom,mdss-dsi-timming-switch-pwm-mode2-command"
+    };
+
+    /** 64 位四舍五入线性时钟，锚定原厂 120Hz = 1,012,000,000 Hz */
+    public static int clockrateOfAd296(int hz) {
+        return (int) ((hz * 25300000L + 1L) / 3L);
+    }
+
+    private static long divRoundUp64(long n, long d) {
+        return (n + d - 1L) / d;
+    }
+
+    private static long roundup64(long x, long y) {
+        if (x <= 0L) return 0L;
+        return ((x + y - 1L) / y) * y;
+    }
+
+    private static long rounddown64(long x, long y) {
+        if (x <= 0L) return 0L;
+        return (x / y) * y;
+    }
+
+    private static long calClkPulse(long inp1, long inp2, long bitclkMbps) {
+        long mult = 1L << 20;
+        long clkMultiple = (inp1 * mult * 1000L) / bitclkMbps;
+        long frac = clkMultiple % mult;
+        long temp = (inp2 * mult) + (clkMultiple + frac);
+        return temp / mult;
+    }
+
+    /** SM8750 D-PHY v4 (AA590 面板实测标定参数集) 14 字节物理层时序定点计算器 */
+    public static byte[] calcAa590DphyTimings(long clkHz) {
+        if (clkHz < 100000000L || clkHz > 5000000000L)
+            throw new IllegalArgumentException("DSI bitclk 超出 D-PHY v4 计算范围: " + clkHz);
+
+        long mult = 1L << 20;
+        long tlpx = 1000L;
+        long treot = 20L;
+        long bitclkMbps = divRoundUp64(clkHz, 1000000L);
+
+        // AA590 vendor-calibrated buffer profile (14/14 byte-exact across 144..224Hz)
+        long clkPrepBuf = 50L;
+        long clkZeroBuf = 3L;
+        long clkTrailBuf = 30L;
+        long hsPrepBuf = 50L;
+        long hsZeroBuf = 11L;
+        long hsTrailBuf = 30L;
+        long hsExitBuf = 6L;
+        long clkPreBufX100 = 2L;
+        long clkPostBuf = 1L;
+
+        // 1. clk_prepare
+        long recMin = divRoundUp64(38L * bitclkMbps, 8L * tlpx);
+        long recMax = (95L * bitclkMbps) / (8L * tlpx);
+        long dividend = (recMax - recMin) * clkPrepBuf * mult;
+        long temp = roundup64(dividend / 100L, mult) + recMin * mult;
+        long clkPrepare = temp / mult;
+
+        long tempMultiple = 8L * clkPrepare * tlpx * mult;
+        long intermediate = tempMultiple / bitclkMbps;
+        long frac = tempMultiple % bitclkMbps;
+
+        // 2. clk_zero
+        long mipiMin = (300L * mult) - (intermediate + frac);
+        long recTemp1 = (mipiMin * bitclkMbps) / tlpx;
+        long recTemp3 = roundup64(recTemp1 / 8L, mult);
+        recMin = (recTemp3 / mult) - 1L;
+        recMax = (recMin > 255L) ? 511L : 255L;
+        long clkZero = divRoundUp64((recMax - recMin) * clkZeroBuf + recMin * 100L, 100L);
+
+        // 3. clk_trail
+        tempMultiple = (12L * mult * tlpx) / bitclkMbps;
+        frac = tempMultiple % mult;
+        recTemp1 = (105L * mult) + (tempMultiple + frac);
+        long teotClkLane = recTemp1 / mult;
+        long mipiMax = recTemp1 - (treot * mult);
+
+        tempMultiple = (60L * mult * bitclkMbps) / tlpx;
+        recTemp3 = roundup64(tempMultiple / 8L, mult);
+        recMin = (recTemp3 / mult) - 1L;
+
+        recTemp1 = (mipiMax * bitclkMbps) / tlpx;
+        recMax = ((recTemp1 / 8L) / mult) - 1L;
+        long clkTrail = divRoundUp64((recMax - recMin) * clkTrailBuf + recMin * 100L, 100L);
+
+        // 4. hs_prepare
+        long lowClkMul = (bitclkMbps <= 120L) ? 2L : 0L;
+        tempMultiple = (4L * mult * tlpx) / bitclkMbps;
+        frac = tempMultiple % mult;
+        mipiMin = (40L * mult) + (tempMultiple + frac);
+
+        tempMultiple = (6L * mult * tlpx) / bitclkMbps;
+        mipiMax = (85L * mult) + tempMultiple;
+
+        tempMultiple = (mipiMin * bitclkMbps) / tlpx - lowClkMul * mult;
+        frac = tempMultiple % mult;
+        recTemp1 = roundup64((tempMultiple + frac) / 8L, mult);
+
+        tempMultiple = (mipiMax * bitclkMbps) / tlpx - lowClkMul * mult;
+        long recTemp2 = rounddown64(tempMultiple / 8L, mult);
+
+        dividend = (recTemp2 - recTemp1) * hsPrepBuf;
+        temp = roundup64(dividend / 100L, mult);
+        long hsPrepare = (temp + recTemp1) / mult;
+        tempMultiple = (8L * (temp + recTemp1) * tlpx) / bitclkMbps;
+
+        // 5. hs_zero
+        mipiMin = (10L * tlpx * mult) / bitclkMbps;
+        recTemp1 = (145L * mult) + mipiMin - tempMultiple;
+        recTemp1 = (recTemp1 * bitclkMbps) / tlpx;
+        recTemp2 = roundup64(recTemp1 / 8L, mult);
+        recMin = (recTemp2 - mult) / mult;
+        recMax = (recMin > 255L) ? 511L : 255L;
+        long hsZero = divRoundUp64((recMax - recMin) * hsZeroBuf + recMin * 100L, 100L);
+
+        // 6. hs_trail
+        long hsTrailMin = 60L + (tlpx * 4L) / bitclkMbps;
+        long hsTrailMax = teotClkLane - treot;
+        recMin = divRoundUp64(hsTrailMin * bitclkMbps, 8L * tlpx) - 1L;
+        recMax = (hsTrailMax * bitclkMbps) / (8L * tlpx) - 1L;
+        long hsTrail = divRoundUp64((recMax - recMin) * hsTrailBuf, 100L) + recMin;
+
+        // 7. hs_rqst (50ns + 16*UI)
+        long hsRqst = divRoundUp64(50L * bitclkMbps + 16L * tlpx, 8L * tlpx);
+
+        // 8. hs_exit
+        recMin = divRoundUp64(100L * bitclkMbps, 8L * tlpx) - 1L;
+        long hsExit = divRoundUp64((255L - recMin) * hsExitBuf + recMin * 100L, 100L);
+
+        // 9. clk_post
+        long postMin = calClkPulse(52L, 60L, bitclkMbps);
+        long recCal1 = calClkPulse(16L, 0L, bitclkMbps);
+        long recCal2 = calClkPulse((hsTrail + 1L) * 8L, 0L, bitclkMbps) + postMin;
+        recMin = recCal2 / recCal1 - 1L;
+        long clkPost = divRoundUp64((255L - recMin) * clkPostBuf + recMin * 100L, 100L);
+
+        // 10. clk_pre (denominator 10000, +106ns)
+        long cp = calClkPulse(clkPrepare * 8L, 0L, bitclkMbps);
+        long cz = calClkPulse((clkZero + 1L) * 8L, 0L, bitclkMbps);
+        long c16 = calClkPulse(16L, 0L, bitclkMbps);
+        recMin = (106L + cp + cz) / c16 - 1L;
+        long clkPre = divRoundUp64((255L - recMin) * clkPreBufX100 + recMin * 10000L, 10000L);
+
+        long[] vals = {
+                0x00L, clkZero, clkPrepare, clkTrail, hsExit, hsZero, hsPrepare,
+                hsTrail, hsRqst, 0x02L, 0x04L, 0x00L, clkPre, clkPost
+        };
+        byte[] out = new byte[14];
+        for (int i = 0; i < 14; i++) {
+            if (vals[i] < 0L || vals[i] > 255L)
+                throw new IllegalArgumentException("D-PHY byte[" + i + "] 溢出: " + vals[i]);
+            out[i] = (byte) vals[i];
+        }
+        return out;
+    }
+
+    private static byte[] dsiLongPkt(byte[] payload, boolean batch) {
+        byte[] b = new byte[7 + payload.length];
+        b[0] = 0x39;
+        b[1] = 0x00;
+        b[2] = 0x00;
+        b[3] = (byte) (batch ? 0x40 : 0x00);
+        b[4] = 0x00;
+        b[5] = (byte) ((payload.length >>> 8) & 0xFF);
+        b[6] = (byte) (payload.length & 0xFF);
+        System.arraycopy(payload, 0, b, 7, payload.length);
+        return b;
+    }
+
+    /** 构造 109 字节 AD296 / 原厂还原 6 包指令（双槽同步覆盖 P00:60=0x00 高频PWM 与 0x01 类DC） */
+    private static byte[] buildAd296SixPackets(int a4, int a5, int e1Hi, int e1Lo) {
+        if (a5 == 0x00)
+            throw new IllegalArgumentException("安全门禁拦截：禁止写入 P1F:A5=0x00");
+        if (a4 != 0x5C && (a4 < 0x4D || a4 > 0x90))
+            throw new IllegalArgumentException("安全门禁拦截：P1F:A4=0x"
+                    + Integer.toHexString(a4) + " 超出无残影安全区间 [0x4D..0x90]");
+
+        byte[] p0 = dsiLongPkt(new byte[]{(byte) 0xFF, 0x5A, (byte) 0xA5, 0x1F}, true);
+        byte[] p1 = dsiLongPkt(new byte[]{
+                (byte) 0xA4, 0x00, (byte) a4, 0x00, (byte) a4, 0x00, 0x4C, 0x01, 0x71,
+                0x00, 0x5C, 0x00, 0x5C, 0x00, 0x5C, 0x00, 0x5C, 0x00, 0x00
+        }, true);
+        byte[] p2 = dsiLongPkt(new byte[]{
+                (byte) 0xA5, 0x00, 0x00, (byte) a5, 0x00, 0x00, (byte) a5, 0x00, 0x00, 0x3A,
+                0x00, 0x00, 0x3A, 0x00, 0x03, (byte) 0xFA, 0x00, 0x03, (byte) 0xFA, 0x00,
+                0x07, (byte) 0xBA, 0x00, 0x0B, 0x7A, 0x00, 0x00, 0x00
+        }, true);
+        byte[] p3 = dsiLongPkt(new byte[]{(byte) 0xFF, 0x5A, (byte) 0xA5, 0x22}, true);
+        byte[] p4 = dsiLongPkt(new byte[]{
+                (byte) 0xE1, 0x00, 0x00, 0x00, 0x1D, 0x00, (byte) e1Hi, (byte) e1Lo
+        }, true);
+        byte[] p5 = dsiLongPkt(new byte[]{(byte) 0xFF, 0x5A, (byte) 0xA5, 0x00}, false);
+
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(109);
+        bos.write(p0, 0, p0.length);
+        bos.write(p1, 0, p1.length);
+        bos.write(p2, 0, p2.length);
+        bos.write(p3, 0, p3.length);
+        bos.write(p4, 0, p4.length);
+        bos.write(p5, 0, p5.length);
+        byte[] out = bos.toByteArray();
+        if (out.length != 109)
+            throw new IllegalStateException("AD296 指令包长度异常: " + out.length);
+        return out;
+    }
+
+    private static byte[] buildZeroMinFpsCmd(int regAddr) {
+        byte[] p0 = dsiLongPkt(new byte[]{(byte) 0xFF, 0x5A, (byte) 0xA5, 0x2D}, true);
+        byte[] p1 = dsiLongPkt(new byte[]{(byte) regAddr, 0x00, 0x00}, true);
+        byte[] p2 = dsiLongPkt(new byte[]{(byte) 0xFF, 0x5A, (byte) 0xA5, 0x00}, false);
+        byte[] out = new byte[p0.length + p1.length + p2.length];
+        System.arraycopy(p0, 0, out, 0, p0.length);
+        System.arraycopy(p1, 0, out, p0.length, p1.length);
+        System.arraycopy(p2, 0, out, p0.length + p1.length, p2.length);
+        return out;
+    }
+
+    private static boolean endsWithBytes(byte[] data, byte[] suffix) {
+        if (data == null || suffix == null || data.length < suffix.length) return false;
+        int base = data.length - suffix.length;
+        for (int i = 0; i < suffix.length; i++) {
+            if (data[base + i] != suffix[i]) return false;
+        }
+        return true;
+    }
+
+    private static boolean startsAt(byte[] data, int off, byte[] prefix) {
+        if (data == null || off < 0 || off + prefix.length > data.length) return false;
+        for (int i = 0; i < prefix.length; i++) {
+            if (data[off + i] != prefix[i]) return false;
+        }
+        return true;
+    }
+
+    private static byte[] stripAd296Tail(byte[] cmd) {
+        byte[] cur = cmd;
+        while (cur != null && cur.length >= 109) {
+            int pos = cur.length - 109;
+            if (startsAt(cur, pos, AD296_HEAD_SIG) && endsWithBytes(cur, AD296_TAIL_SIG)) {
+                byte[] next = new byte[pos];
+                System.arraycopy(cur, 0, next, 0, pos);
+                cur = next;
+            } else {
+                break;
+            }
+        }
+        return cur;
+    }
+
+    private static byte[] concatBytes(byte[] a, byte[] b) {
+        byte[] out = new byte[a.length + b.length];
+        System.arraycopy(a, 0, out, 0, a.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
+    private static void removeProp(Node nd, String name) {
+        for (int i = nd.props.size() - 1; i >= 0; i--) {
+            if (name.equals(nd.props.get(i).name)) nd.props.remove(i);
+        }
+    }
+
+    private static Node cloneCleanSdcNode(Node raw, String newName) {
+        Node nd = new Node(newName);
+        for (Prop p : raw.props) {
+            nd.props.add(new Prop(p.name, p.data.clone(), 0));
+        }
+        removeProp(nd, "qcom,mdss-dsi-post-panel-on-command");
+        removeProp(nd, "qcom,mdss-dsi-post-panel-on-command-state");
+        removeProp(nd, "menghua-ad296-oc");
+        removeProp(nd, "fy-oc-mark");
+
+        String[] tailProps = new String[2 + PWM_REPLACE_CMD_PROPS.length];
+        tailProps[0] = "qcom,mdss-dsi-nolp-command";
+        tailProps[1] = "qcom,mdss-dsi-timing-switch-command";
+        System.arraycopy(PWM_REPLACE_CMD_PROPS, 0, tailProps, 2, PWM_REPLACE_CMD_PROPS.length);
+        for (String k : tailProps) {
+            Prop p = nd.prop(k);
+            if (p != null) p.data = stripAd296Tail(p.data);
+        }
+
+        Prop onProp = nd.prop("qcom,mdss-dsi-on-command");
+        if (onProp != null) {
+            int tailOff = findDisplayOnTailOffset(onProp.data);
+            if (tailOff > 0) {
+                byte[] body = new byte[tailOff];
+                byte[] tail = new byte[onProp.data.length - tailOff];
+                System.arraycopy(onProp.data, 0, body, 0, tailOff);
+                System.arraycopy(onProp.data, tailOff, tail, 0, tail.length);
+                body = stripAd296Tail(body);
+                onProp.data = concatBytes(body, tail);
+            }
+        }
+        return nd;
+    }
+
+    private static void injectSwitchAndWakeAd296(Node nd, byte[] ad296Blob) {
+        String[] baseKeys = {"qcom,mdss-dsi-nolp-command", "qcom,mdss-dsi-timing-switch-command"};
+        for (String k : baseKeys) {
+            Prop p = nd.prop(k);
+            if (p == null) throw new IllegalStateException("节点 " + nd.name + " 缺少关键属性 " + k);
+            setProp(nd, k, concatBytes(p.data, ad296Blob));
+        }
+        for (String k : PWM_REPLACE_CMD_PROPS) {
+            Prop p = nd.prop(k);
+            if (p != null && p.data != null && p.data.length > 0) {
+                setProp(nd, k, concatBytes(p.data, ad296Blob));
+            }
+        }
+        setProp(nd, "qcom,mdss-dsi-post-panel-on-command-state", LP_STATE_BYTES.clone());
+        setProp(nd, "qcom,mdss-dsi-post-panel-on-command", ad296Blob.clone());
+    }
+
+    private static void zeroAllAdfrMinFpsCmds(Node nd) {
+        byte[] z83 = buildZeroMinFpsCmd(0x83);
+        byte[] z84 = buildZeroMinFpsCmd(0x84);
+        String[] p83 = {"qcom,mdss-dsi-adfr-min-fps-", "qcom,mdss-dsi-hpwm-adfr-min-fps-"};
+        for (int idx = 0; idx < 6; idx++) {
+            for (String pre : p83) {
+                String k = pre + idx + "-command";
+                if (nd.prop(k) != null) setProp(nd, k, z83.clone());
+            }
+            String k84 = "qcom,mdss-dsi-bigdc-adfr-min-fps-" + idx + "-command";
+            if (nd.prop(k84) != null) setProp(nd, k84, z84.clone());
+        }
+    }
+
+    public static int autoA4ForFps(int fps, int oscConst) {
+        int oc = (oscConst >= 16000 && oscConst <= 18000) ? oscConst : 16770;
+        if (fps == 165) return 0x5F;
+        if (fps == 170) return 0x5E;
+        int code = (oc + (fps / 2)) / fps;
+        if (code < 0x4D) code = 0x4D;
+        if (code > 0x90) code = 0x90;
+        return code;
+    }
+
+    /** 查找 AA590 面板下的 display-timings 节点 */
+    private static Node findAa590Timings(Node root) {
+        java.util.List<Node> all = new ArrayList<>();
+        collectNodes(root, all);
+        for (Node nd : all) {
+            if (nd.name != null && nd.name.contains("AA590") && nd.props.size() > 0) {
+                Node tim = nd.child("qcom,mdss-dsi-display-timings");
+                if (tim != null) return tim;
+            }
+        }
+        return findTimings(root);
+    }
+
+    /**
+     * 应用超限模式（AD296 真物理 144–218/223Hz 超频）。
+     * @param root     单棵 FDT 根节点
+     * @param hzList   用户期望档位列表（如 60,90,120,144,165,170,185,218）
+     * @param oscConst 面板晶振行频常数（默认标准体质 16770 → 上限 218Hz；高频体质 17250 → 上限 223Hz）
+     */
+    public static OcResult applyAd296Overclock(Node root, int[] hzList, int oscConst) {
+        OcResult r = new OcResult();
+        int oc = (oscConst >= 16000 && oscConst <= 18000) ? oscConst : 16770;
+        int maxSafeHz = (oc + 38) / 0x4D; // 0x4D = 77: 16770→218Hz, 17250→224Hz
+
+        Node tim = findAa590Timings(root);
+        if (tim == null) {
+            throw new IllegalStateException("找不到 AA590 面板的 qcom,mdss-dsi-display-timings 节点");
+        }
+        r.timingsNode = tim.name;
+
+        Node raw120 = tim.child("timing@sdc_fhd_120");
+        if (raw120 == null) {
+            throw new IllegalStateException("未找到原厂 timing@sdc_fhd_120 基准节点（当前镜像可能已被旧版标准模式删去 sdc_120，请重新提取原厂备份或从 OTA 包载入原版 DTBO）");
+        }
+        r.templateNode = raw120.name;
+        Node raw90 = tim.child("timing@sdc_fhd_90");
+        Node raw60 = tim.child("timing@sdc_fhd_60");
+
+        boolean want60 = false;
+        boolean want90 = false;
+        java.util.TreeSet<Integer> ocSet = new java.util.TreeSet<>();
+        int maxReqOc = 0;
+
+        for (int hz : hzList) {
+            if (hz == 120) continue; // 120Hz 永远锁死首槽
+            if (hz == 60) { want60 = true; continue; }
+            if (hz == 90) { want90 = true; continue; }
+            if (hz < 125 || hz > maxSafeHz) {
+                throw new IllegalArgumentException("AD296 超频档位 " + hz + "Hz 超出当前晶振安全范围（支持原生 60/90/120 及超频 125–" + maxSafeHz + "Hz）");
+            }
+            ocSet.add(hz);
+            if (hz > maxReqOc) maxReqOc = hz;
+        }
+
+        if (ocSet.isEmpty()) {
+            throw new IllegalArgumentException("超限模式请至少填写一个 >120Hz 的超频档位（如 144,165,185,218）");
+        }
+
+        // >170Hz 时强制自动补齐 165Hz 与 170Hz 物理 MIPI 时钟锁相桥接档
+        if (maxReqOc > 170) {
+            boolean auto165 = ocSet.add(165);
+            boolean auto170 = ocSet.add(170);
+            if (auto165 || auto170) {
+                r.warnings.add("含 >170Hz 超高频档，已自动补齐 "
+                        + (auto165 && auto170 ? "165/170Hz" : (auto165 ? "165Hz" : "170Hz"))
+                        + " 硬件 FLL 锁相桥接档");
+            }
+        }
+
+        if (1 + (want60 ? 1 : 0) + (want90 ? 1 : 0) + ocSet.size() > 16) {
+            throw new IllegalArgumentException("总档位数量不能超过 16 个");
+        }
+
+        byte[] restoreBlob = buildAd296SixPackets(0x5C, 0x3A, 0x1D, 0x80);
+        java.util.List<Node> outChildren = new ArrayList<>();
+
+        // 1. 首槽 child[0] 硬锁原厂 120Hz（防开机动画冷启花屏 + 显式写入还原包）
+        Node nd120 = cloneCleanSdcNode(raw120, "timing@sdc_fhd_120");
+        injectSwitchAndWakeAd296(nd120, restoreBlob);
+        setProp(nd120, "menghua-ad296-oc", AD296_MARK_VAL.clone());
+        outChildren.add(nd120);
+        r.updated++;
+
+        // 2. 可选原生 60Hz 直通（保留原厂 60.0Hz 时序零花屏 + 满足 Scene 悬浮窗显隐条件）
+        if (want60) {
+            if (raw60 != null) {
+                Node nd60 = cloneCleanSdcNode(raw60, "timing@sdc_fhd_60");
+                injectSwitchAndWakeAd296(nd60, restoreBlob);
+                setProp(nd60, "menghua-ad296-oc", AD296_MARK_VAL.clone());
+                outChildren.add(nd60);
+                r.updated++;
+            } else {
+                r.warnings.add("当前基座缺少原厂 timing@sdc_fhd_60，已跳过 60Hz（建议用原厂 DTBO 作基座）");
+                r.skipped++;
+            }
+        }
+
+        // 3. 可选原生 90Hz 直通
+        if (want90) {
+            if (raw90 != null) {
+                Node nd90 = cloneCleanSdcNode(raw90, "timing@sdc_fhd_90");
+                injectSwitchAndWakeAd296(nd90, restoreBlob);
+                setProp(nd90, "menghua-ad296-oc", AD296_MARK_VAL.clone());
+                outChildren.add(nd90);
+                r.updated++;
+            } else {
+                r.warnings.add("当前基座缺少原厂 timing@sdc_fhd_90，已跳过 90Hz（建议用原厂 DTBO 作基座）");
+                r.skipped++;
+            }
+        }
+
+        // 4. 逐档构建 AD296 超频节点（升序排在首槽 120 与原生 60/90 之后）
+        for (Integer fpsObj : ocSet) {
+            int fps = fpsObj.intValue();
+            int a4 = autoA4ForFps(fps, oc);
+            int clk = clockrateOfAd296(fps);
+            byte[] phy = calcAa590DphyTimings(clk & 0xFFFFFFFFL);
+            byte[] ad296Blob = buildAd296SixPackets(a4, 0x04, 0x2B, 0x8F);
+
+            Node nd = cloneCleanSdcNode(raw120, "timing@mht_ad296_" + fps + "hz");
+            setU32(nd, "qcom,mdss-dsi-panel-framerate", new int[]{fps});
+            setU32(nd, "qcom,mdss-dsi-panel-clockrate", new int[]{clk});
+            setU32(nd, "qcom,mdss-mdp-transfer-time-us", new int[]{0});
+            setProp(nd, "qcom,mdss-dsi-panel-phy-timings", phy);
+
+            Prop onProp = nd.prop("qcom,mdss-dsi-on-command");
+            int tailOff = (onProp == null) ? -1 : findDisplayOnTailOffset(onProp.data);
+            if (tailOff <= 0) {
+                throw new IllegalStateException("timing@sdc_fhd_120 的 on-command 尾部不是标准 0x29 序列");
+            }
+            byte[] body = new byte[tailOff];
+            byte[] tail = new byte[onProp.data.length - tailOff];
+            System.arraycopy(onProp.data, 0, body, 0, tailOff);
+            System.arraycopy(onProp.data, tailOff, tail, 0, tail.length);
+            setProp(nd, "qcom,mdss-dsi-on-command", concatBytes(concatBytes(body, ad296Blob), tail));
+
+            injectSwitchAndWakeAd296(nd, ad296Blob);
+            zeroAllAdfrMinFpsCmds(nd);
+            setProp(nd, "menghua-ad296-oc", AD296_MARK_VAL.clone());
+            outChildren.add(nd);
+            r.added++;
+        }
+
+        tim.children.clear();
+        tim.children.addAll(outChildren);
+        return r;
     }
 
 } // class
