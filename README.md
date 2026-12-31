@@ -4,7 +4,13 @@
 
 <h1>萤律 DTBO · Ace 5 Pro DTBO Tweaker</h1>
 
-<p><b>Menghua Tempo Ecosystem · 一加 Ace 5 Pro（PKR110）底层硬件破限工坊</b></p>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wing-inline-dark.svg" />
+    <img src="assets/wing-inline-light.svg" width="18" height="14" alt="" />
+  </picture>
+  <b>Menghua Tempo Ecosystem · 一加 Ace 5 Pro（PKR110）底层硬件破限工坊</b>
+</p>
 
 <p>萤律管日常闭环调律，DTBO 管底层硬件破限 —— 在手机上离线解锁 5A PPS（约 55W）、公版 UFCS 7A、SuperVOOC 阶梯提速与双模式刷新率超频（标准 ≤144Hz 免守护 / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB，支持 OTA 系统包直提与「梦华萤律」双向协同，全程纯本地不联网。</p>
 
@@ -50,9 +56,14 @@
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest">下载最新版本</a>
 </p>
 
-</div>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wing-divider-dark.svg" />
+    <img src="assets/wing-divider-light.svg" width="100%" alt="" />
+  </picture>
+</p>
 
----
+</div>
 
 > [!CAUTION]
 > **红线警告：刷入修改版 DTBO 后严禁回锁 Bootloader**，否则会因 AVB hash 校验失败直接变砖。**本工具仅适配一加 Ace 5 Pro（`PKR110`）**，属于按需解锁硬件上限的进阶可选工具（日常使用主力模块并非必装），刷入与恢复前会强校验机型和分区大小；如需恢复官方状态，请先刷回原厂 DTBO / 系统包，再考虑回锁。
@@ -238,6 +249,21 @@ powershell -File build.ps1 -InitKeystore
 - 脚本会自动挑选纯 ASCII 临时目录执行编译（规避 `aapt2` 不支持中文路径问题），并先运行 `prep.py` 检查源码无变体标记残留。
 
 </details>
+
+<div align="center">
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wing-divider-dark.svg" />
+    <img src="assets/wing-divider-light.svg" width="100%" alt="" />
+  </picture>
+</p>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/tempo-eco-badge-dark.svg" />
+    <img src="assets/tempo-eco-badge-light.svg" height="28" alt="梦华萤律生态 · 硬件破限工坊" />
+  </picture>
+</p>
+</div>
 
 ## 关联项目与鸣谢
 
