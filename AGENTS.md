@@ -74,6 +74,6 @@ powershell -File build.ps1
 
 | 文档 | 内容 |
 |---|---|
-| `README.md` | 功能一览、ColorOS 15–17 兼容性、使用方法 |
+| `README.md` / `README_CN.md` | 双语功能说明（默认英文 `README.md` + 简体中文 `README_CN.md`；今后 Release Notes / 更新日志统一采用英文在前 + 中文双语格式） |
 | `AVB.md` | 分区结构、免禁 AVB 原理、严禁回锁 BL 说明 |
 | `COMPAT.md` | 与 `menghua-tempo`（梦华萤律）的三协议充电协同与双模式高刷联动边界 |
