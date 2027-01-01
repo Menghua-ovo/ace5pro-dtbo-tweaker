@@ -18,18 +18,10 @@
 
 <!-- 第一排：动态实时徽章 -->
 <p>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da" alt="Latest Release" />
-  </a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases">
-    <img src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f" alt="Total Downloads" />
-  </a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers">
-    <img src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341" alt="GitHub Stars" />
-  </a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681" alt="License" />
-  </a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da" alt="Latest Release" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f" alt="Total Downloads" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681" alt="License" /></a>
 </p>
 
 <!-- 第二排：适配环境静态徽章 -->
@@ -42,9 +34,7 @@
 
 <!-- 第三排：社区交流 -->
 <p>
-  <a href="https://qm.qq.com/q/8QIkbbEARG">
-    <img src="https://img.shields.io/badge/Project%20MHT%20QQ%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：Project MHT（1139289736）" />
-  </a>
+  <a href="https://qm.qq.com/q/8QIkbbEARG"><img src="https://img.shields.io/badge/Project%20MHT%20QQ%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：Project MHT（1139289736）" /></a>
 </p>
 
 <!-- 页内快速导航 -->
