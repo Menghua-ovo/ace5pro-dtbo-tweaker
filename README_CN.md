@@ -10,38 +10,26 @@
 <p><b><a href="README.md">English</a> · 简体中文</b></p>
 
 
-<p>萤律管日常闭环调律，DTBO 管底层硬件破限 —— 在手机上离线解锁 5A PPS（约 55W）、公版 UFCS 7A、SuperVOOC 阶梯提速与双模式刷新率超频（标准 ≤144Hz 免守护 / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB，支持 OTA 系统包直提与「梦华萤律」双向协同，全程纯本地不联网。</p>
+<p><b>仅限一加 Ace 5 Pro（<code>PKR110</code>）进阶硬件破限 —— 日常充电与调校只装「<a href="https://github.com/Menghua-ovo/menghua-tempo">梦华萤律</a>」即可，可跳过本工具。</b><br />在手机上离线解锁 5A PPS（约 55W）、公版 UFCS 7A、SuperVOOC 阶梯提速与双模式刷新率超频（标准 ≤144Hz 免守护 / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB，支持 OTA 系统包直提，全程纯本地不联网。</p>
 
-<!-- 第一排：动态实时徽章 -->
+<!-- 核心徽章与交流群 -->
 <p>
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img height="20" src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da&cacheSeconds=300" alt="Latest Release" /></a>
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img height="20" src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f&cacheSeconds=300" alt="Total Downloads" /></a>
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img height="20" src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341&cacheSeconds=300" alt="GitHub Stars" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img height="20" src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681&cacheSeconds=300" alt="License" /></a>
-</p>
-
-<!-- 第二排：适配环境静态徽章 -->
-<p>
-  <img height="20" src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
-  <img height="20" src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
-  <img height="20" src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
-  <img height="20" src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
-</p>
-
-<!-- 第三排：社区交流 -->
-<p>
+  <img height="20" src="https://img.shields.io/badge/Only-OnePlus%20Ace%205%20Pro%20(PKR110)-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
   <a href="https://qm.qq.com/q/8QIkbbEARG"><img height="20" src="https://img.shields.io/badge/%E6%A2%A6%E5%8D%8E%E8%90%A4%E5%BE%8B%C2%B7%E7%8E%A9%E6%9C%BA%E4%BA%A4%E6%B5%81%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：梦华萤律 · 玩机开源交流群（1139289736）" /></a>
 </p>
 
 <!-- 页内快速导航 -->
 <p>
+  <a href="#下载与刷入前必读">刷前必读与下载</a> ·
+  <a href="#恢复与救砖">备份与恢复</a> ·
   <a href="#核心功能">核心功能</a> ·
   <a href="#搭配梦华萤律">搭配梦华萤律</a> ·
-  <a href="#兼容性与环境要求">兼容性与环境要求</a> ·
-  <a href="#安装与使用">安装与使用</a> ·
-  <a href="#技术原理与构建">技术原理与构建</a> ·
-  <a href="#关联项目与鸣谢">关联项目与鸣谢</a> ·
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest">下载最新版本</a>
+  <a href="#兼容性与环境要求">兼容性要求</a> ·
+  <a href="#安装与使用">安装步骤</a> ·
+  <a href="#技术原理与构建">技术原理</a>
 </p>
 
 <p>
@@ -53,11 +41,17 @@
 
 </div>
 
+## 下载与刷入前必读
+
 > [!CAUTION]
-> **红线警告：刷入修改版 DTBO 后严禁回锁 Bootloader**，否则会因 AVB hash 校验失败直接变砖。**本工具仅适配一加 Ace 5 Pro（`PKR110`）**，属于按需解锁硬件上限的进阶可选工具（日常使用主力模块并非必装），刷入与恢复前会强校验机型和分区大小；如需恢复官方状态，请先刷回原厂 DTBO / 系统包，再考虑回锁。
+> 1. **严禁直接回锁 Bootloader**：刷入修改版 DTBO 后**严禁回锁 Bootloader**，否则 AVB 哈希校验失败会直接变砖！回锁前必须先按 **[备份与恢复指南](#恢复与救砖)** 刷回原厂 DTBO 或完整官方系统包。
+> 2. **仅限一加 Ace 5 Pro（`PKR110` · ColorOS 15–17）**：日常充电与系统调校安装主力模块 [**梦华萤律**](https://github.com/Menghua-ovo/menghua-tempo) 即可（已内置免改 DTBO 55W PPS），可跳过本工具；刷入与恢复前应用会强制核验机型与分区大小，每次刷入前自动备份原厂分区至 `/sdcard/Download/dtbo_backups/`。
+> 3. **备份与恢复直达**：👉 **[查看一键备份、应用内还原与 Fastboot 恢复教程](#恢复与救砖)**
+
+- **确认已了解上述红线后下载**：前往 [**GitHub Releases 最新正式版**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest) 下载 `menghua-ovo-ace5pro-dtbo-tweaker-v<版本>.apk`（请勿下载 `Source code` 源码包）。
 
 > [!IMPORTANT]
-> **DTBO 只负责「放开硬件上限」，本身不带运行时闭环温控与动态过压保护。** 刷完后建议配合 [**梦华萤律（`Menghua-ovo/menghua-tempo`）**](https://github.com/Menghua-ovo/menghua-tempo)（原「梦华 Ace 5 Pro 工具箱」）使用；联用时建议 DTBO 温控门槛偏移保持 `0℃`，由梦华萤律统一做闭环控流与温度保护。
+> **DTBO 只负责「放开硬件上限」，本身不带运行时闭环温控与动态过压保护。** 刷完后建议配合 [**梦华萤律（`Menghua-ovo/menghua-tempo`）**](https://github.com/Menghua-ovo/menghua-tempo) 使用；联用时建议 DTBO 温控门槛偏移保持 `0℃`，由梦华萤律统一做闭环控流与温度保护。
 
 ## 核心功能
 

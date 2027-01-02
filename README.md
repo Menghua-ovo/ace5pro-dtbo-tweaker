@@ -10,34 +10,24 @@
 <p><b>English · <a href="README_CN.md">简体中文</a></b></p>
 
 
-<p>Menghua Tempo manages closed-loop runtime tuning; Tempo DTBO unlocks underlying hardware ceilings. Patch and flash DTBO offline on-device to unlock 5A PPS (~55W), third-party 7A UFCS, boosted SuperVOOC steps, and dual-mode refresh-rate overclocking (Standard ≤144 Hz daemon-free / Extended AD296 true physical 218 Hz). AVB-safe on unlocked bootloaders, built-in OTA payload extractor, bidirectional integration with Menghua Tempo, and 100% offline with zero network permissions.</p>
+<p><b>Strictly for OnePlus Ace 5 Pro (<code>PKR110</code>) advanced hardware unlocking — daily <a href="https://github.com/Menghua-ovo/menghua-tempo">Menghua Tempo</a> users can skip this tool.</b><br />Patch and flash DTBO offline on-device to unlock 5A PPS (~55W), third-party 7A UFCS, boosted SuperVOOC steps, and dual-mode refresh-rate overclocking (Standard ≤144 Hz daemon-free / Extended AD296 true physical 218 Hz). AVB-safe on unlocked bootloaders, built-in OTA payload extractor, and 100% offline.</p>
 
 <p>
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img height="20" src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da&cacheSeconds=300" alt="Latest Release" /></a>
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img height="20" src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f&cacheSeconds=300" alt="Total Downloads" /></a>
   <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img height="20" src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341&cacheSeconds=300" alt="GitHub Stars" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img height="20" src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681&cacheSeconds=300" alt="License" /></a>
-</p>
-
-<p>
-  <img height="20" src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
-  <img height="20" src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
-  <img height="20" src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
-  <img height="20" src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
-</p>
-
-<p>
+  <img height="20" src="https://img.shields.io/badge/Only-OnePlus%20Ace%205%20Pro%20(PKR110)-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
   <a href="https://qm.qq.com/q/8QIkbbEARG"><img height="20" src="https://img.shields.io/badge/Project%20MHT%20QQ%20Community-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ Community: Project MHT (1139289736)" /></a>
 </p>
 
 <p>
+  <a href="#read-before-downloading">Safety &amp; Download</a> ·
+  <a href="#recovery">Backup &amp; Recovery</a> ·
   <a href="#key-features">Features</a> ·
   <a href="#pairing-with-menghua-tempo">Pairing</a> ·
   <a href="#compatibility--requirements">Compatibility</a> ·
   <a href="#installation--usage">Usage</a> ·
-  <a href="#technical-details--building">Technical &amp; Build</a> ·
-  <a href="#related-projects--credits">Related &amp; Credits</a> ·
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest">Download Latest</a>
+  <a href="#technical-details--building">Technical</a>
 </p>
 
 <p>
@@ -49,8 +39,14 @@
 
 </div>
 
+## Read Before Downloading
+
 > [!CAUTION]
-> **CRITICAL WARNING: NEVER relock your Bootloader after flashing a modified DTBO**, or AVB hash verification will brick the device. **This tool strictly targets OnePlus Ace 5 Pro (`PKR110`)** and is an optional advanced hardware unlocker (not required for daily Menghua Tempo usage). Device model and partition size are strictly verified before every flash/restore. Always restore stock DTBO or a full official firmware before considering relocking.
+> 1. **NEVER Relock Bootloader**: **Never relock your Bootloader after flashing a modified DTBO**, or AVB hash verification will brick the device! Always restore your stock DTBO or full official firmware via the **[Backup & Recovery Guide](#recovery)** before considering relocking.
+> 2. **OnePlus Ace 5 Pro (`PKR110` · ColorOS 15–17) Only**: Daily charging and system tuning only require [**Menghua Tempo**](https://github.com/Menghua-ovo/menghua-tempo) (which already includes DTBO-free 55W PPS)—you can skip this tool unless you specifically want 7A public UFCS or 144/218 Hz panel OC. Every flash automatically backs up your stock partition to `/sdcard/Download/dtbo_backups/`.
+> 3. **Backup & Restore**: 👉 **[Jump to In-App Backup, Restore & Fastboot Recovery Instructions](#recovery)**
+
+- **Download APK (after reading the rules above)**: Grab `menghua-ovo-ace5pro-dtbo-tweaker-v<version>.apk` from [**GitHub Releases**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest) (do not download the `Source code` archive).
 
 > [!IMPORTANT]
 > **DTBO only raises static hardware ceilings—it does not provide dynamic closed-loop thermal or over-voltage protection.** Pair with [**Menghua Tempo (`Menghua-ovo/menghua-tempo`)**](https://github.com/Menghua-ovo/menghua-tempo) for runtime protection; when paired, keep DTBO thermal offset at `0°C` so Menghua Tempo manages closed-loop current and temperature control.
