@@ -1,8 +1,11 @@
 <div align="center">
 
-<p><img src="assets/icon-manga-squircle.png" width="108" alt="萤律 DTBO 漫画风萤翼徽标" /></p>
-
-<h1>萤律 DTBO · Ace 5 Pro DTBO Tweaker</h1>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/repo-hero-zh-dark.svg" />
+    <img src="assets/repo-hero-zh-light.svg" width="100%" alt="萤律 DTBO · Ace 5 Pro DTBO Tweaker" />
+  </picture>
+</p>
 
 <p><b><a href="README.md">English</a> · 简体中文</b></p>
 

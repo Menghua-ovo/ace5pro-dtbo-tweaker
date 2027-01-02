@@ -1,8 +1,11 @@
 <div align="center">
 
-<p><img src="assets/icon-manga-squircle.png" width="108" alt="Tempo DTBO Manga Wing Logo" /></p>
-
-<h1>Tempo DTBO · Ace 5 Pro DTBO Tweaker</h1>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/repo-hero-en-dark.svg" />
+    <img src="assets/repo-hero-en-light.svg" width="100%" alt="Tempo DTBO · Ace 5 Pro DTBO Tweaker" />
+  </picture>
+</p>
 
 <p><b>English · <a href="README_CN.md">简体中文</a></b></p>
 
