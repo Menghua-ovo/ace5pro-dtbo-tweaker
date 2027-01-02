@@ -9,35 +9,28 @@
 
 <p><b><a href="README.md">English</a> · 简体中文</b></p>
 
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/wing-inline-dark.svg" />
-    <img src="assets/wing-inline-light.svg" width="18" height="14" alt="" />
-  </picture>
-  <b>Menghua Tempo Ecosystem · 一加 Ace 5 Pro（PKR110）底层硬件破限工坊</b>
-</p>
 
 <p>萤律管日常闭环调律，DTBO 管底层硬件破限 —— 在手机上离线解锁 5A PPS（约 55W）、公版 UFCS 7A、SuperVOOC 阶梯提速与双模式刷新率超频（标准 ≤144Hz 免守护 / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB，支持 OTA 系统包直提与「梦华萤律」双向协同，全程纯本地不联网。</p>
 
 <!-- 第一排：动态实时徽章 -->
 <p>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da" alt="Latest Release" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f" alt="Total Downloads" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341" alt="GitHub Stars" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681" alt="License" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img height="20" src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da&cacheSeconds=300" alt="Latest Release" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img height="20" src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f&cacheSeconds=300" alt="Total Downloads" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img height="20" src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341&cacheSeconds=300" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img height="20" src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681&cacheSeconds=300" alt="License" /></a>
 </p>
 
 <!-- 第二排：适配环境静态徽章 -->
 <p>
-  <img src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
-  <img src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
-  <img src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
-  <img src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
+  <img height="20" src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
+  <img height="20" src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
+  <img height="20" src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
+  <img height="20" src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
 </p>
 
 <!-- 第三排：社区交流 -->
 <p>
-  <a href="https://qm.qq.com/q/8QIkbbEARG"><img src="https://img.shields.io/badge/Project%20MHT%20QQ%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：Project MHT（1139289736）" /></a>
+  <a href="https://qm.qq.com/q/8QIkbbEARG"><img height="20" src="https://img.shields.io/badge/Project%20MHT%20QQ%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：Project MHT（1139289736）" /></a>
 </p>
 
 <!-- 页内快速导航 -->

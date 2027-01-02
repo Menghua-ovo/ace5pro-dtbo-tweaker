@@ -9,32 +9,25 @@
 
 <p><b>English · <a href="README_CN.md">简体中文</a></b></p>
 
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/wing-inline-dark.svg" />
-    <img src="assets/wing-inline-light.svg" width="18" height="14" alt="" />
-  </picture>
-  <b>Menghua Tempo Ecosystem · Offline Hardware Unlocker for OnePlus Ace 5 Pro (PKR110)</b>
-</p>
 
 <p>Menghua Tempo manages closed-loop runtime tuning; Tempo DTBO unlocks underlying hardware ceilings. Patch and flash DTBO offline on-device to unlock 5A PPS (~55W), third-party 7A UFCS, boosted SuperVOOC steps, and dual-mode refresh-rate overclocking (Standard ≤144 Hz daemon-free / Extended AD296 true physical 218 Hz). AVB-safe on unlocked bootloaders, built-in OTA payload extractor, bidirectional integration with Menghua Tempo, and 100% offline with zero network permissions.</p>
 
 <p>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da" alt="Latest Release" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f" alt="Total Downloads" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341" alt="GitHub Stars" /></a>
-  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681" alt="License" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases/latest"><img height="20" src="https://img.shields.io/github/v/release/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Release&color=0969da&cacheSeconds=300" alt="Latest Release" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/releases"><img height="20" src="https://img.shields.io/github/downloads/Menghua-ovo/ace5pro-dtbo-tweaker/total?style=flat-square&logo=github&label=Downloads&color=2ea44f&cacheSeconds=300" alt="Total Downloads" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/stargazers"><img height="20" src="https://img.shields.io/github/stars/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&logo=github&label=Stars&color=e3b341&cacheSeconds=300" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker/blob/main/LICENSE"><img height="20" src="https://img.shields.io/github/license/Menghua-ovo/ace5pro-dtbo-tweaker?style=flat-square&label=License&color=6e7681&cacheSeconds=300" alt="License" /></a>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
-  <img src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
-  <img src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
-  <img src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
+  <img height="20" src="https://img.shields.io/badge/Device-OnePlus%20Ace%205%20Pro-eb0028?style=flat-square&logo=oneplus&logoColor=white" alt="Device" />
+  <img height="20" src="https://img.shields.io/badge/Platform-Android%20Root-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Platform" />
+  <img height="20" src="https://img.shields.io/badge/ColorOS-15%E2%80%9317-0969da?style=flat-square" alt="ColorOS 15-17" />
+  <img height="20" src="https://img.shields.io/badge/Network-Offline%20Only-6e7681?style=flat-square" alt="Offline Only" />
 </p>
 
 <p>
-  <a href="https://qm.qq.com/q/8QIkbbEARG"><img src="https://img.shields.io/badge/Project%20MHT%20QQ%20Group-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ Group: Project MHT (1139289736)" /></a>
+  <a href="https://qm.qq.com/q/8QIkbbEARG"><img height="20" src="https://img.shields.io/badge/Project%20MHT%20QQ%20Group-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ Group: Project MHT (1139289736)" /></a>
 </p>
 
 <p>

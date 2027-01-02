@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="178" viewBox="0 0 880 178" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="164" viewBox="0 0 680 164" fill="none">
   <defs>
-    <linearGradient id="rh_dtbo_manga_en_l_bg" x1="0" y1="0" x2="880" y2="178" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f8f7f2"/><stop offset="0.55" stop-color="#f6f5ef"/><stop offset="1" stop-color="#efede4"/></linearGradient>
-    <radialGradient id="rh_dtbo_manga_en_l_g1" cx="730" cy="84" r="215" gradientUnits="userSpaceOnUse">
+    <linearGradient id="rh_dtbo_manga_en_l_bg" x1="0" y1="0" x2="680" y2="164" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f8f7f2"/><stop offset="0.55" stop-color="#f6f5ef"/><stop offset="1" stop-color="#efede4"/></linearGradient>
+    <radialGradient id="rh_dtbo_manga_en_l_g1" cx="568" cy="78" r="190" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#e11d48" stop-opacity="0.08"/>
       <stop offset="1" stop-color="#e11d48" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="rh_dtbo_manga_en_l_g2" cx="810" cy="36" r="155" gradientUnits="userSpaceOnUse">
+    <radialGradient id="rh_dtbo_manga_en_l_g2" cx="628" cy="34" r="140" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#18191e" stop-opacity="0.03"/>
       <stop offset="1" stop-color="#18191e" stop-opacity="0"/>
     </radialGradient>
@@ -14,35 +14,35 @@
       <circle cx="9" cy="9" r="1.15" fill="#141519" fill-opacity="0.075"/>
     </pattern>
   </defs>
-  <rect x="5" y="5" width="874" height="172" rx="20" fill="#18191e"/>
-  <rect x="1" y="1" width="874" height="172" rx="20" fill="url(#rh_dtbo_manga_en_l_bg)" stroke="#18191e" stroke-width="1.9"/>
-  <rect x="1" y="1" width="874" height="172" rx="20" fill="url(#rh_dtbo_manga_en_l_g1)"/>
-  <rect x="1" y="1" width="874" height="172" rx="20" fill="url(#rh_dtbo_manga_en_l_g2)"/>
+  <rect x="5" y="5" width="674" height="158" rx="18" fill="#18191e"/>
+  <rect x="1" y="1" width="674" height="158" rx="18" fill="url(#rh_dtbo_manga_en_l_bg)" stroke="#18191e" stroke-width="1.9"/>
+  <rect x="1" y="1" width="674" height="158" rx="18" fill="url(#rh_dtbo_manga_en_l_g1)"/>
+  <rect x="1" y="1" width="674" height="158" rx="18" fill="url(#rh_dtbo_manga_en_l_g2)"/>
 
-  <rect x="1.5" y="1.5" width="873" height="171" rx="20" fill="url(#rh_dtbo_manga_en_l_dots)"/>
+  <rect x="1.5" y="1.5" width="673" height="157" rx="18" fill="url(#rh_dtbo_manga_en_l_dots)"/>
   <g stroke="#18191e" stroke-opacity="0.08" stroke-width="1.3">
-    <line x1="774" y1="86" x2="868" y2="12"/><line x1="782" y1="88" x2="870" y2="52"/>
-    <line x1="782" y1="94" x2="870" y2="128"/><line x1="768" y1="102" x2="854" y2="168"/>
+    <line x1="588" y1="80" x2="668" y2="14"/><line x1="596" y1="82" x2="670" y2="50"/>
+    <line x1="596" y1="88" x2="670" y2="118"/><line x1="582" y1="96" x2="656" y2="154"/>
   </g>
-  <g transform="translate(656, -34) scale(0.60)" opacity="0.08">
+  <g transform="translate(490, -30) scale(0.52)" opacity="0.08">
     <path fill="#18191e" d="M 29,83.5 C 62,102.5 107,94.5 148,129.5 L 188,174.5 L 165,207.5 C 149,176.5 109,172.5 82,155.5 C 53,136.5 40,111.5 29,83.5 Z M 48,129.5 Q 61,161.5 73,180.5 C 89,205.5 119,213.5 159,210.5 L 142,180.5 L 130,183.5 Q 91,180.5 71,157.5 Q 58,144.5 48,129.5 Z M 141,76.5 Q 174,93.5 195,142.5 L 175,122.5 Q 161,98.5 141,76.5 Z M 171,223.5 C 114,218.5 71,247.5 53,319.5 Q 71,304.5 105,291.5 C 135,279.5 158,258.5 171,223.5 Z M 173,251.5 Q 159,289.5 122,311.5 L 95,339.5 L 129,320.5 Q 163,299.5 173,251.5 Z M 387,83.5 C 354,102.5 309,94.5 268,129.5 L 228,174.5 L 251,207.5 C 267,176.5 307,172.5 334,155.5 C 363,136.5 376,111.5 387,83.5 Z M 368,129.5 Q 355,161.5 343,180.5 C 327,205.5 297,213.5 257,210.5 L 274,180.5 L 286,183.5 Q 325,180.5 345,157.5 Q 358,144.5 368,129.5 Z M 275,76.5 Q 242,93.5 221,142.5 L 241,122.5 Q 255,98.5 275,76.5 Z M 245,223.5 C 302,218.5 345,247.5 363,319.5 Q 345,304.5 311,291.5 C 281,279.5 258,258.5 245,223.5 Z M 243,251.5 Q 257,289.5 294,311.5 L 321,339.5 L 287,320.5 Q 253,299.5 243,251.5 Z M 195,283.5 L 208,297.5 L 221,283.5 L 208,328.5 Z"/><path fill="#e11d48" d="M 208,145.5 C 215,176.5 221,193.5 247,205.5 C 224,216.5 216,235.5 208,276.5 C 200,235.5 192,216.5 169,205.5 C 195,193.5 201,176.5 208,145.5 Z"/>
   </g>
-  <g transform="translate(722, 24) scale(0.31)" opacity="0.94">
+  <g transform="translate(544, 22) scale(0.27)" opacity="0.94">
     <path fill="#18191e" d="M 29,83.5 C 62,102.5 107,94.5 148,129.5 L 188,174.5 L 165,207.5 C 149,176.5 109,172.5 82,155.5 C 53,136.5 40,111.5 29,83.5 Z M 48,129.5 Q 61,161.5 73,180.5 C 89,205.5 119,213.5 159,210.5 L 142,180.5 L 130,183.5 Q 91,180.5 71,157.5 Q 58,144.5 48,129.5 Z M 141,76.5 Q 174,93.5 195,142.5 L 175,122.5 Q 161,98.5 141,76.5 Z M 171,223.5 C 114,218.5 71,247.5 53,319.5 Q 71,304.5 105,291.5 C 135,279.5 158,258.5 171,223.5 Z M 173,251.5 Q 159,289.5 122,311.5 L 95,339.5 L 129,320.5 Q 163,299.5 173,251.5 Z M 387,83.5 C 354,102.5 309,94.5 268,129.5 L 228,174.5 L 251,207.5 C 267,176.5 307,172.5 334,155.5 C 363,136.5 376,111.5 387,83.5 Z M 368,129.5 Q 355,161.5 343,180.5 C 327,205.5 297,213.5 257,210.5 L 274,180.5 L 286,183.5 Q 325,180.5 345,157.5 Q 358,144.5 368,129.5 Z M 275,76.5 Q 242,93.5 221,142.5 L 241,122.5 Q 255,98.5 275,76.5 Z M 245,223.5 C 302,218.5 345,247.5 363,319.5 Q 345,304.5 311,291.5 C 281,279.5 258,258.5 245,223.5 Z M 243,251.5 Q 257,289.5 294,311.5 L 321,339.5 L 287,320.5 Q 253,299.5 243,251.5 Z M 195,283.5 L 208,297.5 L 221,283.5 L 208,328.5 Z"/><path fill="#e11d48" d="M 208,145.5 C 215,176.5 221,193.5 247,205.5 C 224,216.5 216,235.5 208,276.5 C 200,235.5 192,216.5 169,205.5 C 195,193.5 201,176.5 208,145.5 Z"/>
   </g>
-  <circle cx="704" cy="50" r="3" fill="#e11d48" fill-opacity="0.82"/>
+  <circle cx="536" cy="44" r="2.8" fill="#e11d48" fill-opacity="0.82"/>
 
-  <text x="38" y="56" fill="#141519" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="25" font-weight="700" letter-spacing="0.2">Tempo DTBO · Ace 5 Pro</text>
-  <text x="38" y="88" fill="#3c404b" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="13.2" font-weight="400">Offline Hardware Unlocker for OnePlus Ace 5 Pro (PKR110) — Zero Network Permissions</text>
+  <text x="28" y="52" fill="#141519" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="26.5" font-weight="700" letter-spacing="0.2">Tempo DTBO · Ace 5 Pro</text>
+  <text x="28" y="82" fill="#3c404b" font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="14.2" font-weight="400">Offline Hardware Unlocker for OnePlus Ace 5 Pro (PKR110)</text>
 
-  <g font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="10.8" font-weight="600">
-    <rect x="38.0" y="114" width="120.7" height="27" rx="13.5" fill="#ffffff" fill-opacity="1" stroke="#e11d48" stroke-width="1.15"/>
-    <text x="98.4" y="131.5" text-anchor="middle" fill="#e11d48">5A PPS · 7A UFCS</text>
-    <rect x="166.7" y="114" width="165.3" height="27" rx="13.5" fill="#ffffff" fill-opacity="1" stroke="#18191e" stroke-width="1.15"/>
-    <text x="249.4" y="131.5" text-anchor="middle" fill="#141519">ADFR ≤144 / AD296 218Hz</text>
-    <rect x="340.0" y="114" width="160.8" height="27" rx="13.5" fill="#ffffff" fill-opacity="1" stroke="#18191e" stroke-width="1.15"/>
-    <text x="420.4" y="131.5" text-anchor="middle" fill="#141519">AVB-Safe · OTA Extract</text>
-    <rect x="508.8" y="114" width="91.8" height="27" rx="13.5" fill="#ffffff" fill-opacity="1" stroke="#18191e" stroke-width="1.15"/>
-    <text x="554.7" y="131.5" text-anchor="middle" fill="#141519">Offline Only</text>
+  <g font-family="system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="12" font-weight="600">
+    <rect x="28.0" y="108" width="129.7" height="28" rx="14" fill="#ffffff" fill-opacity="1" stroke="#e11d48" stroke-width="1.15"/>
+    <text x="92.8" y="126.2" text-anchor="middle" fill="#e11d48">5A PPS · 7A UFCS</text>
+    <rect x="164.7" y="108" width="117.3" height="28" rx="14" fill="#ffffff" fill-opacity="1" stroke="#18191e" stroke-width="1.15"/>
+    <text x="223.3" y="126.2" text-anchor="middle" fill="#141519">144 / 218 Hz OC</text>
+    <rect x="289.0" y="108" width="117.8" height="28" rx="14" fill="#ffffff" fill-opacity="1" stroke="#18191e" stroke-width="1.15"/>
+    <text x="347.9" y="126.2" text-anchor="middle" fill="#141519">AVB-Safe · OTA</text>
+    <rect x="413.8" y="108" width="97.5" height="28" rx="14" fill="#ffffff" fill-opacity="1" stroke="#18191e" stroke-width="1.15"/>
+    <text x="462.6" y="126.2" text-anchor="middle" fill="#141519">Offline Only</text>
   </g>
 </svg>
