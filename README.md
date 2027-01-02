@@ -64,50 +64,264 @@
 
 ## Key Features
 
-| Category | Feature | Range / Details | Mode |
-| :--- | :--- | :--- | :--- |
-| ⚡ Charging | PPS Current Limit | 3000 → **5000 mA** (~55W), OCP 4400 → 6400 | Toggleable |
-| | UFCS Current Limit | 3000 → **7000 mA** (~7A), OCP 5400 → 7500 (third-party `third` path only) | Toggleable |
-| | SuperVOOC Steps | 4.5A → **6.0A** (8 entries, preserves stock 3-zone thermal table) | Aggressive / Custom |
-| | Segmented Current & Voltage | **4 SOC current segments** (0–75% / 75–85% / 85–90% / 90%+); CV 4200–4520 mV; cutoff 4400–4550 mV; SVC 3-step start 0.5–9.1A | Custom (clamped front & back) |
-| | Thermal Threshold Offset | −4 to +4°C (shifts throttle thresholds without editing currents) | Custom |
-| | Protocol Priority | Arbitrary reorder of `SVC / PD / PPS / UFCS` (default `SVC → PD → PPS → UFCS`) | Independent |
-| | Strategy Presets | **Conservative / Default / Aggressive / Custom** | Default: Aggressive |
-| 🖥️ Display | Dual-Mode Refresh-Rate OC | **Standard Mode (≤144 Hz daemon-free)** + **Extended AD296 Mode (true physical 218/223 Hz, hard-locked `A4≥0x4D` against ghosting)** | Optional |
-| | AD296 Timing Engine | Slot 0 locked to `120Hz` (zero boot artifacting), native `60/90Hz` passthrough, auto `165/170Hz` FLL bridge modes, real-time SM8750 D-PHY v4 calculator, dual-slot `A4/A5` + full-brightness `PWM Mode 2` overrides + 18 `min-fps` zeroing | Auto in Extended Mode |
-| | ADFR Switch Commands | Up to 8 modes in Standard Mode; auto-fills `high-precision 3..7` / `min-fps 2..7` indices and deduplicates `120Hz` | Auto in Standard Mode |
-| | Quick Presets | Standard: 105%–130% scaling & common sets; Extended: 8-mode All-Round / 7-mode Lite / 185 Hz Sweet Spot / 165 Hz Balanced | Built-in |
-| 📦 Sources | Device Partition | Direct read from `dtbo_a` / `dtbo_b` | Requires Root |
-| | Local Image | Load local `dtbo.img` (64 MB OOM cap) | Rootless offline build |
-| | OTA Package | Extracts `dtbo` from full OTA `payload.bin` or Zip64 `.zip` (>2 GB) with mandatory SHA-256 verification | Built-in dumper |
-| 🛡️ Safety | AVB-Safe (No Disable-AVB) | Relocates `vbmeta` to `align_up(total, 4096)` and updates AVB footer | Automatic |
-| | Pre-Flash Gate & Backup | Verifies `PKR110` + partition size; auto-backups to `Download/dtbo_backups/` | Automatic |
-| | Post-Flash Readback | Reads back target partition and verifies full SHA-256 after flashing | Automatic |
-| | A/B Slot Management | Target slot A or B for flashing/restoring; auto-cleans temp caches | Built-in |
+<table>
+  <thead>
+    <tr>
+      <th align="left">Category</th>
+      <th align="left">Feature</th>
+      <th align="left">Range / Details</th>
+      <th align="left">Mode</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>⚡ Charging</td>
+      <td>PPS Current Limit</td>
+      <td>3000 → <strong>5000 mA</strong> (~55W), OCP 4400 → 6400</td>
+      <td>Toggleable</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>UFCS Current Limit</td>
+      <td>3000 → <strong>7000 mA</strong> (~7A), OCP 5400 → 7500 (third-party <code>third</code> path only)</td>
+      <td>Toggleable</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>SuperVOOC Steps</td>
+      <td>4.5A → <strong>6.0A</strong> (8 entries, preserves stock 3-zone thermal table)</td>
+      <td>Aggressive / Custom</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Segmented Current &amp; Voltage</td>
+      <td><strong>4 SOC current segments</strong> (0–75% / 75–85% / 85–90% / 90%+); CV 4200–4520 mV; cutoff 4400–4550 mV; SVC 3-step start 0.5–9.1A</td>
+      <td>Custom (clamped front &amp; back)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Thermal Threshold Offset</td>
+      <td>−4 to +4°C (shifts throttle thresholds without editing currents)</td>
+      <td>Custom</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Protocol Priority</td>
+      <td>Arbitrary reorder of <code>SVC / PD / PPS / UFCS</code> (default <code>SVC → PD → PPS → UFCS</code>)</td>
+      <td>Independent</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Strategy Presets</td>
+      <td><strong>Conservative / Default / Aggressive / Custom</strong></td>
+      <td>Default: Aggressive</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>🖥️ Display</td>
+      <td>Dual-Mode Refresh-Rate OC</td>
+      <td><strong>Standard Mode (≤144 Hz daemon-free)</strong> + <strong>Extended AD296 Mode (true physical 218/223 Hz, hard-locked <code>A4≥0x4D</code> against ghosting)</strong></td>
+      <td>Optional</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>AD296 Timing Engine</td>
+      <td>Slot 0 locked to <code>120Hz</code> (zero boot artifacting), native <code>60/90Hz</code> passthrough, auto <code>165/170Hz</code> FLL bridge modes, real-time SM8750 D-PHY v4 calculator, dual-slot <code>A4/A5</code> + full-brightness <code>PWM Mode 2</code> overrides + 18 <code>min-fps</code> zeroing</td>
+      <td>Auto in Extended Mode</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>ADFR Switch Commands</td>
+      <td>Up to 8 modes in Standard Mode; auto-fills <code>high-precision 3..7</code> / <code>min-fps 2..7</code> indices and deduplicates <code>120Hz</code></td>
+      <td>Auto in Standard Mode</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Quick Presets</td>
+      <td>Standard: 105%–130% scaling &amp; common sets; Extended: 8-mode All-Round / 7-mode Lite / 185 Hz Sweet Spot / 165 Hz Balanced</td>
+      <td>Built-in</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>📦 Sources</td>
+      <td>Device Partition</td>
+      <td>Direct read from <code>dtbo_a</code> / <code>dtbo_b</code></td>
+      <td>Requires Root</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Local Image</td>
+      <td>Load local <code>dtbo.img</code> (64 MB OOM cap)</td>
+      <td>Rootless offline build</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>OTA Package</td>
+      <td>Extracts <code>dtbo</code> from full OTA <code>payload.bin</code> or Zip64 <code>.zip</code> (&gt;2 GB) with mandatory SHA-256 verification</td>
+      <td>Built-in dumper</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>🛡️ Safety</td>
+      <td>AVB-Safe (No Disable-AVB)</td>
+      <td>Relocates <code>vbmeta</code> to <code>align_up(total, 4096)</code> and updates AVB footer</td>
+      <td>Automatic</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Pre-Flash Gate &amp; Backup</td>
+      <td>Verifies <code>PKR110</code> + partition size; auto-backups to <code>Download/dtbo_backups/</code></td>
+      <td>Automatic</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>Post-Flash Readback</td>
+      <td>Reads back target partition and verifies full SHA-256 after flashing</td>
+      <td>Automatic</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>A/B Slot Management</td>
+      <td>Target slot A or B for flashing/restoring; auto-cleans temp caches</td>
+      <td>Built-in</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Pairing with Menghua Tempo
 
 DTBO unlocks hardware limits while the module handles closed-loop control and protection (see [COMPAT.md](COMPAT.md)). If you only want **55W PPS without modifying system partitions**, use [**Menghua Tempo (`Menghua-ovo/menghua-tempo`)**](https://github.com/Menghua-ovo/menghua-tempo) directly (Hook G 55W PPS enabled by default). For **full 5A PPS tables, 7A public UFCS, or display overclocking**, pair both:
 
-| Capability | DTBO Only | DTBO + Menghua Tempo |
-| :--- | :---: | :---: |
-| 55W PPS / 7A Public UFCS / Boosted SuperVOOC | ✅ | ✅ |
-| Refresh-Rate OC & AVB-Safe Flashing | ✅ | ✅ |
-| **Auto-restore OC Hz after screen-off / unlock** | ⚠️ May drop to 120/170 Hz | ✅ Auto-recovers via stepping bridge (`170 Hz`) |
-| **Post-OTA DTBO revert alert & deep-link jump** | ❌ Manual check | ✅ Auto-detects on boot & opens Tempo DTBO in one tap |
-| **Closed-loop thermal control** | ⚠️ Static stock table | ✅ Dynamic 30.0–49.5°C target (handover ≥49.5°C) |
-| **High-temp stock handover & triple OVP** | ⚠️ Static DTBO thresholds | ✅ Hysteresis handover + `VOLT_MAX` → `HARD_RED` → `FAILSAFE` |
-| **2.8V cutoff unlock, charge limit, night slow-charge, true health, Votable drawer, touch/volume, built-in `lz4kds`** | ❌ | ✅ |
+<table>
+  <thead>
+    <tr>
+      <th align="left">Capability</th>
+      <th align="center">DTBO Only</th>
+      <th align="center">DTBO + Menghua Tempo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>55W PPS / 7A Public UFCS / Boosted SuperVOOC</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>Refresh-Rate OC &amp; AVB-Safe Flashing</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>Auto-restore OC Hz after screen-off / unlock</strong></td>
+      <td align="center">⚠️ May drop to 120/170 Hz</td>
+      <td align="center">✅ Auto-recovers via stepping bridge (<code>170 Hz</code>)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>Post-OTA DTBO revert alert &amp; deep-link jump</strong></td>
+      <td align="center">❌ Manual check</td>
+      <td align="center">✅ Auto-detects on boot &amp; opens Tempo DTBO in one tap</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>Closed-loop thermal control</strong></td>
+      <td align="center">⚠️ Static stock table</td>
+      <td align="center">✅ Dynamic 30.0–49.5°C target (handover ≥49.5°C)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>High-temp stock handover &amp; triple OVP</strong></td>
+      <td align="center">⚠️ Static DTBO thresholds</td>
+      <td align="center">✅ Hysteresis handover + <code>VOLT_MAX</code> → <code>HARD_RED</code> → <code>FAILSAFE</code></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>2.8V cutoff unlock, charge limit, night slow-charge, true health, Votable drawer, touch/volume, built-in <code>lz4kds</code></strong></td>
+      <td align="center">❌</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Compatibility & Requirements
 
-| Item | Requirement / Verified Baseline |
-| :--- | :--- |
-| **Device** | OnePlus Ace 5 Pro (`PKR110`), strictly checked before every flash/restore |
-| **OS** | Android 10+ (`minSdk 29`); verified on ColorOS 15 (`15.0.0.403`), 16 (`16.0.0.204`), and 17 (`17.0.0.102`) |
-| **Root** | Only required to read/write `dtbo_a` / `dtbo_b`; local `dtbo.img` / OTA patching works without Root |
-| **Privacy** | Strictly offline: zero `INTERNET` permission, `usesCleartextTraffic="false"` |
-| **AVB / BL** | Works on unlocked bootloaders without any "Disable AVB" module; **never relock Bootloader** |
+<table>
+  <thead>
+    <tr>
+      <th align="left">Item</th>
+      <th align="left">Requirement / Verified Baseline</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Device</strong></td>
+      <td>OnePlus Ace 5 Pro (<code>PKR110</code>), strictly checked before every flash/restore</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>OS</strong></td>
+      <td>Android 10+ (<code>minSdk 29</code>); verified on ColorOS 15 (<code>15.0.0.403</code>), 16 (<code>16.0.0.204</code>), and 17 (<code>17.0.0.102</code>)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>Root</strong></td>
+      <td>Only required to read/write <code>dtbo_a</code> / <code>dtbo_b</code>; local <code>dtbo.img</code> / OTA patching works without Root</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>Privacy</strong></td>
+      <td>Strictly offline: zero <code>INTERNET</code> permission, <code>usesCleartextTraffic="false"</code></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>AVB / BL</strong></td>
+      <td>Works on unlocked bootloaders without any "Disable AVB" module; <strong>never relock Bootloader</strong></td>
+    </tr>
+  </tbody>
+</table>
 
 > [!NOTE]
 > ColorOS 15 DTBO fragment numbers are shifted by `+6` relative to ColorOS 16/17 (`85 / 81 / 81 / 80` vs. `79 / 75 / 75 / 74`). `DtboTool.nodeAtOrSearch()` resolves nodes by name automatically across ColorOS 15–17.
@@ -148,11 +362,36 @@ DTBO unlocks hardware limits while the module handles closed-loop control and pr
 <details>
 <summary><b>Expand: Charging Protocols & 4 Built-in Presets</b></summary>
 
-| Protocol | Modifications | Trigger |
-| :--- | :--- | :--- |
-| **PPS** | Start 3000 → 5000 mA (~55W); `curr_max_ma` 5000; OCP 4400 → 6400 | PPS charger (`chgtype=8`) |
-| **UFCS** | Start 3000 → 7000 mA (~7A); OCP 5400 → 7500 (**`ufcs_charge_third_strategy` only**, stock 100W `oplus` path untouched) | Public UFCS charger (`chgtype=15`) |
-| **SuperVOOC** | 4.5A → 6.0A (8 steps, stock 3-zone thermal structure preserved) | Official SuperVOOC (`chgtype=14`) |
+<table>
+  <thead>
+    <tr>
+      <th align="left">Protocol</th>
+      <th align="left">Modifications</th>
+      <th align="left">Trigger</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>PPS</strong></td>
+      <td>Start 3000 → 5000 mA (~55W); <code>curr_max_ma</code> 5000; OCP 4400 → 6400</td>
+      <td>PPS charger (<code>chgtype=8</code>)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>UFCS</strong></td>
+      <td>Start 3000 → 7000 mA (~7A); OCP 5400 → 7500 (<strong><code>ufcs_charge_third_strategy</code> only</strong>, stock 100W <code>oplus</code> path untouched)</td>
+      <td>Public UFCS charger (<code>chgtype=15</code>)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>SuperVOOC</strong></td>
+      <td>4.5A → 6.0A (8 steps, stock 3-zone thermal structure preserved)</td>
+      <td>Official SuperVOOC (<code>chgtype=14</code>)</td>
+    </tr>
+  </tbody>
+</table>
 
 Presets: **Conservative** (~40W/33W/22W PPS), **Default** (~49.5W/33W/27W PPS, stock SuperVOOC), **Aggressive** (default: 55W/33W/27W PPS + mild SuperVOOC boost), and **Custom** (4 SOC currents, CV 4200–4520 mV, cutoff 4400–4550 mV, −4..+4°C thermal offset, 0.5–9.1A SVC starts).
 
@@ -215,14 +454,57 @@ Output: `dist/menghua-ovo-ace5pro-dtbo-tweaker-v<version>.apk` (version sourced 
 
 ### Related Projects
 
-| Repository | Scope & Role | Notes / Coexistence |
-| :--- | :--- | :--- |
-| [**`menghua-tempo`**](https://github.com/Menghua-ovo/menghua-tempo) | **Primary Suite** · Menghua Tempo | All-in-one OPLUS/OnePlus charging & system tuning module (**tailored for Ace 5 Pro**): Rust daemon + 5-KMI `cvchg.ko` + 5+20 WebUI & companion App |
-| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker) (this repo) | **Offline DTBO Tool** · Tempo DTBO `v2.0.1` (`PKR110` only) | Hardware-level DTBO unlocker (5A PPS, 7A UFCS, SuperVOOC, ≤144 Hz / 218 Hz OC, AVB-safe); optional companion to Menghua Tempo; **never relock BL** |
-| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **Standalone ZRAM** · `v1.1.2` (`PKR110` only) | Pure-source GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` module (ColorOS 15–17); choose either this or Menghua Tempo built-in (`rc=7` auto-yield) |
-| [**`ace5pro-pps5a-ko`**](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | **Research Archive** (EOL · `v0.4`) | Early reversible 5A PPS kernel PoC; **never load alongside `cvchg.ko`** |
-| [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | **Archived** (EOL · `v1.0.0`) | Early charging-only DTBO tweaker, superseded by this repository |
-| [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | **Archived** (EOL · `V1.1.1`) | Early standalone touch sampling rate module, merged into `menghua-tempo` |
+<table>
+  <thead>
+    <tr>
+      <th align="left">Repository</th>
+      <th align="left">Scope &amp; Role</th>
+      <th align="left">Notes / Coexistence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/menghua-tempo"><strong><code>menghua-tempo</code></strong></a></td>
+      <td><strong>Primary Suite</strong> · Menghua Tempo</td>
+      <td>All-in-one OPLUS/OnePlus charging &amp; system tuning module (<strong>tailored for Ace 5 Pro</strong>): Rust daemon + 5-KMI <code>cvchg.ko</code> + 5+20 WebUI &amp; companion App</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker"><strong><code>ace5pro-dtbo-tweaker</code></strong></a> (this repo)</td>
+      <td><strong>Offline DTBO Tool</strong> · Tempo DTBO <code>v2.0.1</code> (<code>PKR110</code> only)</td>
+      <td>Hardware-level DTBO unlocker (5A PPS, 7A UFCS, SuperVOOC, ≤144 Hz / 218 Hz OC, AVB-safe); optional companion to Menghua Tempo; <strong>never relock BL</strong></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-lz4kds-zram"><strong><code>ace5pro-lz4kds-zram</code></strong></a></td>
+      <td><strong>Standalone ZRAM</strong> · <code>v1.1.2</code> (<code>PKR110</code> only)</td>
+      <td>Pure-source GPL-2.0 <code>LZ4KDS + SDDC</code> KSU <code>preinit</code> module (ColorOS 15–17); choose either this or Menghua Tempo built-in (<code>rc=7</code> auto-yield)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-pps5a-ko"><strong><code>ace5pro-pps5a-ko</code></strong></a></td>
+      <td><strong>Research Archive</strong> (EOL · <code>v0.4</code>)</td>
+      <td>Early reversible 5A PPS kernel PoC; <strong>never load alongside <code>cvchg.ko</code></strong></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker"><code>ace5pro-dtbo-charging-tweaker</code></a></td>
+      <td><strong>Archived</strong> (EOL · <code>v1.0.0</code>)</td>
+      <td>Early charging-only DTBO tweaker, superseded by this repository</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/Ace5Pro-Touch-Module"><code>Ace5Pro-Touch-Module</code></a></td>
+      <td><strong>Archived</strong> (EOL · <code>V1.1.1</code>)</td>
+      <td>Early standalone touch sampling rate module, merged into <code>menghua-tempo</code></td>
+    </tr>
+  </tbody>
+</table>
 
 More docs: [AVB.md](AVB.md) · [COMPAT.md](COMPAT.md) · [AGENTS.md](AGENTS.md)
 

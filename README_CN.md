@@ -68,65 +68,339 @@
 
 ## 核心功能
 
-| 分类 | 功能 | 范围 / 说明 | 状态 |
-| :--- | :--- | :--- | :--- |
-| ⚡ 充电 | PPS 电流上限 | 3000 → **5000 mA**（约 55W），过流阈值 4400 → 6400 | 可独立开关 |
-| | UFCS 电流上限 | 3000 → **7000 mA**（约 7A），过流阈值 5400 → 7500（仅改公版 `third` 路径） | 可独立开关 |
-| | SuperVOOC 阶梯 | 4.5A → **6.0A**（8 项，保留原厂三档温度结构） | 激进档自动 / 支持自定义 |
-| | 分段电流与电压 | **4 段 SOC 电流**（0–75% / 75–85% / 85–90% / 90%+）；恒压点 4200–4520 mV；终止电压 4400–4550 mV；SVC 三段起手 0.5–9.1A | 自定义档，前后端强制钳位 |
-| | 温控门槛偏移 | −4 ~ +4℃（步进调节，只挪降流门槛不改电流） | 自定义档 |
-| | 协议优先顺序 | `SVC / PD / PPS / UFCS` 任意重排（默认 `SVC → PD → PPS → UFCS`） | 独立于 PPS 开关 |
-| | 策略预设 | **保守 / 默认 / 激进 / 自定义** 4 档 | 默认激进档 |
-| 🖥️ 显示 | 双模式刷新率超频 | **标准模式（≤144 Hz 免守护）** + **超限 AD296 模式（最高真物理 218/223 Hz，硬锁 `A4≥0x4D` 防残影）** | 可选开关 |
-| | AD296 硬件时序引擎 | 首槽锁定 `120Hz` 杜绝冷启花屏、原生 `60/90Hz` 直通、自动补齐 `165/170Hz` 锁相桥接、SM8750 D-PHY v4 实时计算、双槽 `A4/A5` + 全亮度 `PWM Mode 2` 命令覆盖 + 18 组 `min-fps` 清零 | 超限模式自动 |
-| | ADFR 切档命令 | 标准模式最多 8 档，自动补齐 `high-precision 3..7` / `min-fps 2..7` 索引命令与重复 `120Hz` 消除 | 标准模式自动 |
-| | 快捷填入 | 标准模式 105%–130% 百分比 + 常用组合；超限模式内置 8 档全能 / 7 档精简 / 185Hz 甜点 / 165Hz 均衡一键填入 | 内置 |
-| 📦 数据源 | 本机分区 | 直接读取 `dtbo_a` / `dtbo_b` | 需 Root |
-| | 本地镜像 | 读取本地 `dtbo.img`（上限 64 MB 防 OOM） | 免 Root 可离线生成 |
-| | OTA 系统包 | 解析完整 OTA `payload.bin` 或 Zip64 `.zip`（>2 GB），强制校验分区 SHA-256 | 已内置提取器 |
-| 🛡️ 防砖 | 免禁 AVB | 重建后将 `vbmeta` 重摆到 `align_up(total, 4096)` 并同步 AVB footer | 自动 |
-| | 刷前强校验与备份 | 强校验 `PKR110` 与分区大小；自动备份至 `Download/dtbo_backups/` 并校验写入字节数 | 自动 |
-| | 刷后回读校验 | 写入完成后立即回读目标分区比对完整 SHA-256 | 自动 |
-| | A/B 槽位管理 | 支持指定 A / B 目标槽位刷入或一键恢复；提取结束及启动时自动清理缓存 | 内置 |
+<table>
+  <thead>
+    <tr>
+      <th align="left">分类</th>
+      <th align="left">功能</th>
+      <th align="left">范围 / 说明</th>
+      <th align="left">状态</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>⚡ 充电</td>
+      <td>PPS 电流上限</td>
+      <td>3000 → <strong>5000 mA</strong>（约 55W），过流阈值 4400 → 6400</td>
+      <td>可独立开关</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>UFCS 电流上限</td>
+      <td>3000 → <strong>7000 mA</strong>（约 7A），过流阈值 5400 → 7500（仅改公版 <code>third</code> 路径）</td>
+      <td>可独立开关</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>SuperVOOC 阶梯</td>
+      <td>4.5A → <strong>6.0A</strong>（8 项，保留原厂三档温度结构）</td>
+      <td>激进档自动 / 支持自定义</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>分段电流与电压</td>
+      <td><strong>4 段 SOC 电流</strong>（0–75% / 75–85% / 85–90% / 90%+）；恒压点 4200–4520 mV；终止电压 4400–4550 mV；SVC 三段起手 0.5–9.1A</td>
+      <td>自定义档，前后端强制钳位</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>温控门槛偏移</td>
+      <td>−4 ~ +4℃（步进调节，只挪降流门槛不改电流）</td>
+      <td>自定义档</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>协议优先顺序</td>
+      <td><code>SVC / PD / PPS / UFCS</code> 任意重排（默认 <code>SVC → PD → PPS → UFCS</code>）</td>
+      <td>独立于 PPS 开关</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>策略预设</td>
+      <td><strong>保守 / 默认 / 激进 / 自定义</strong> 4 档</td>
+      <td>默认激进档</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>🖥️ 显示</td>
+      <td>双模式刷新率超频</td>
+      <td><strong>标准模式（≤144 Hz 免守护）</strong> + <strong>超限 AD296 模式（最高真物理 218/223 Hz，硬锁 <code>A4≥0x4D</code> 防残影）</strong></td>
+      <td>可选开关</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>AD296 硬件时序引擎</td>
+      <td>首槽锁定 <code>120Hz</code> 杜绝冷启花屏、原生 <code>60/90Hz</code> 直通、自动补齐 <code>165/170Hz</code> 锁相桥接、SM8750 D-PHY v4 实时计算、双槽 <code>A4/A5</code> + 全亮度 <code>PWM Mode 2</code> 命令覆盖 + 18 组 <code>min-fps</code> 清零</td>
+      <td>超限模式自动</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>ADFR 切档命令</td>
+      <td>标准模式最多 8 档，自动补齐 <code>high-precision 3..7</code> / <code>min-fps 2..7</code> 索引命令与重复 <code>120Hz</code> 消除</td>
+      <td>标准模式自动</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>快捷填入</td>
+      <td>标准模式 105%–130% 百分比 + 常用组合；超限模式内置 8 档全能 / 7 档精简 / 185Hz 甜点 / 165Hz 均衡一键填入</td>
+      <td>内置</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>📦 数据源</td>
+      <td>本机分区</td>
+      <td>直接读取 <code>dtbo_a</code> / <code>dtbo_b</code></td>
+      <td>需 Root</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>本地镜像</td>
+      <td>读取本地 <code>dtbo.img</code>（上限 64 MB 防 OOM）</td>
+      <td>免 Root 可离线生成</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>OTA 系统包</td>
+      <td>解析完整 OTA <code>payload.bin</code> 或 Zip64 <code>.zip</code>（&gt;2 GB），强制校验分区 SHA-256</td>
+      <td>已内置提取器</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>🛡️ 防砖</td>
+      <td>免禁 AVB</td>
+      <td>重建后将 <code>vbmeta</code> 重摆到 <code>align_up(total, 4096)</code> 并同步 AVB footer</td>
+      <td>自动</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>刷前强校验与备份</td>
+      <td>强校验 <code>PKR110</code> 与分区大小；自动备份至 <code>Download/dtbo_backups/</code> 并校验写入字节数</td>
+      <td>自动</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>刷后回读校验</td>
+      <td>写入完成后立即回读目标分区比对完整 SHA-256</td>
+      <td>自动</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td></td>
+      <td>A/B 槽位管理</td>
+      <td>支持指定 A / B 目标槽位刷入或一键恢复；提取结束及启动时自动清理缓存</td>
+      <td>内置</td>
+    </tr>
+  </tbody>
+</table>
 
 ## 搭配梦华萤律
 
 DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详细协同实测见 [COMPAT.md](COMPAT.md)）。若只想**免改系统分区体验 5A PPS**，可直接使用 [**梦华萤律（`Menghua-ovo/menghua-tempo`）**](https://github.com/Menghua-ovo/menghua-tempo)（原「梦华 Ace 5 Pro 工具箱」，已默认开启免 DTBO 55W PPS Hook G 自动适配，无需安装本工具）；需要**满血 5A 阶梯、公版 UFCS 7A 或屏幕刷新率超频**的一加 Ace 5 Pro 进阶用户，推荐搭配本工具箱使用：
 
-| 能力 | 只刷 DTBO | DTBO + 梦华萤律 |
-| :--- | :---: | :---: |
-| PPS 跑到 55W | ✅ | ✅ |
-| 公版 UFCS 跑到 7A | ✅ | ✅ |
-| SuperVOOC 提速 | ✅ | ✅ |
-| 刷新率超频 / 免禁 AVB | ✅ | ✅ |
-| **息屏重亮/解锁防掉 120Hz 自动恢复** | ⚠️ 部分场景息屏可能回落 120/170Hz | ✅ 开启高刷恢复（跳板档设 `170Hz`）自动牵引回满帧 |
-| **OTA 更新掉 DTBO 自检与一键互跳** | ❌ 需手动记着重刷 | ✅ 萤律开机自检告警一键拉起「萤律 DTBO」，应用内支持双向互跳与 `.ko` 超频模块冲突检测 |
-| **闭环温控**（按温度动态压流） | ⚠️ 仅原厂静态温度档 | ✅ 目标控温 30.0–49.5℃ 可调（高温交还原厂上限 49.5℃） |
-| **高温交还原厂** | ❌ | ✅ 带滞回恢复 |
-| **过压三重保护** | ⚠️ 仅 DTBO 静态阈值 | ✅ `VOLT_MAX` → `HARD_RED` → `FAILSAFE` 锁存 |
-| **2.8V 关机截止（解容）** | ➖ DTBO 层可实现，本工具刻意不改 | ✅ 模块走 votable 动态下发（含低压保护） |
-| 停充 / 夜间慢充 / 前台联动 / 真健康透视 / 选票抽屉 / 触控 / 音量 / 内置 `lz4kds` ZRAM / 五页 WebUI | ❌ | ✅ |
+<table>
+  <thead>
+    <tr>
+      <th align="left">能力</th>
+      <th align="center">只刷 DTBO</th>
+      <th align="center">DTBO + 梦华萤律</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>PPS 跑到 55W</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>公版 UFCS 跑到 7A</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>SuperVOOC 提速</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>刷新率超频 / 免禁 AVB</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>息屏重亮/解锁防掉 120Hz 自动恢复</strong></td>
+      <td align="center">⚠️ 部分场景息屏可能回落 120/170Hz</td>
+      <td align="center">✅ 开启高刷恢复（跳板档设 <code>170Hz</code>）自动牵引回满帧</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>OTA 更新掉 DTBO 自检与一键互跳</strong></td>
+      <td align="center">❌ 需手动记着重刷</td>
+      <td align="center">✅ 萤律开机自检告警一键拉起「萤律 DTBO」，应用内支持双向互跳与 <code>.ko</code> 超频模块冲突检测</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>闭环温控</strong>（按温度动态压流）</td>
+      <td align="center">⚠️ 仅原厂静态温度档</td>
+      <td align="center">✅ 目标控温 30.0–49.5℃ 可调（高温交还原厂上限 49.5℃）</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>高温交还原厂</strong></td>
+      <td align="center">❌</td>
+      <td align="center">✅ 带滞回恢复</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>过压三重保护</strong></td>
+      <td align="center">⚠️ 仅 DTBO 静态阈值</td>
+      <td align="center">✅ <code>VOLT_MAX</code> → <code>HARD_RED</code> → <code>FAILSAFE</code> 锁存</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>2.8V 关机截止（解容）</strong></td>
+      <td align="center">➖ DTBO 层可实现，本工具刻意不改</td>
+      <td align="center">✅ 模块走 votable 动态下发（含低压保护）</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>停充 / 夜间慢充 / 前台联动 / 真健康透视 / 选票抽屉 / 触控 / 音量 / 内置 <code>lz4kds</code> ZRAM / 五页 WebUI</td>
+      <td align="center">❌</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+</table>
 
 ## 兼容性与环境要求
 
 ### 环境要求
 
-| 项目 | 实际要求 / 实测状态 |
-| :--- | :--- |
-| **适配机型** | 一加 Ace 5 Pro（`PKR110`），刷入与恢复前会强制校验设备型号 |
-| **系统版本** | Android 10+（`minSdk 29`）；实测 ColorOS 15 (`15.0.0.403`) / 16 (`16.0.0.204`) / 17 (`17.0.0.102`) |
-| **Root 权限** | 仅用于读写 `dtbo_a` / `dtbo_b` 分区及执行备份恢复；未授权 Root 时仍可离线处理本地 `dtbo.img` / OTA 包 |
-| **网络与隐私** | 纯离线应用：不申请 `INTERNET` 权限，`usesCleartextTraffic="false"`，全程本地处理不上传任何数据 |
-| **安全状态** | 解锁态 Bootloader 下无需安装「禁用 AVB」模块；刷入修改版 DTBO 后严禁回锁 Bootloader |
+<table>
+  <thead>
+    <tr>
+      <th align="left">项目</th>
+      <th align="left">实际要求 / 实测状态</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>适配机型</strong></td>
+      <td>一加 Ace 5 Pro（<code>PKR110</code>），刷入与恢复前会强制校验设备型号</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>系统版本</strong></td>
+      <td>Android 10+（<code>minSdk 29</code>）；实测 ColorOS 15 (<code>15.0.0.403</code>) / 16 (<code>16.0.0.204</code>) / 17 (<code>17.0.0.102</code>)</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>Root 权限</strong></td>
+      <td>仅用于读写 <code>dtbo_a</code> / <code>dtbo_b</code> 分区及执行备份恢复；未授权 Root 时仍可离线处理本地 <code>dtbo.img</code> / OTA 包</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>网络与隐私</strong></td>
+      <td>纯离线应用：不申请 <code>INTERNET</code> 权限，<code>usesCleartextTraffic="false"</code>，全程本地处理不上传任何数据</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>安全状态</strong></td>
+      <td>解锁态 Bootloader 下无需安装「禁用 AVB」模块；刷入修改版 DTBO 后严禁回锁 Bootloader</td>
+    </tr>
+  </tbody>
+</table>
 
 ### ColorOS 版本兼容矩阵
 
-| 功能 | ColorOS 15 | ColorOS 16 | ColorOS 17 |
-| :--- | :---: | :---: | :---: |
-| 充电策略 | ✅ | ✅ | ✅ |
-| 刷新率超频 | ✅ | ✅ | ✅ |
-| 免禁 AVB | ✅ | ✅ | ✅ |
-| OTA 系统包提取 | ✅ | ✅ | ✅ |
+<table>
+  <thead>
+    <tr>
+      <th align="left">功能</th>
+      <th align="center">ColorOS 15</th>
+      <th align="center">ColorOS 16</th>
+      <th align="center">ColorOS 17</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>充电策略</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>刷新率超频</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>免禁 AVB</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td>OTA 系统包提取</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+      <td align="center">✅</td>
+    </tr>
+  </tbody>
+</table>
 
 > [!NOTE]
 > ColorOS 15 的 DTBO fragment 编号相对 16 / 17 整体偏移 `+6`（`85 / 81 / 81 / 80` vs `79 / 75 / 75 / 74`），工具内置 `nodeAtOrSearch()` 会按节点名自动定位，无需手动适配。
@@ -180,11 +454,36 @@ DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详
 <details>
 <summary><b>点击展开：充电协议改动与四档策略详解</b></summary>
 
-| 协议 | 改动内容 | 触发条件 |
-| :--- | :--- | :--- |
-| **PPS** | 阶梯 3000 → 5000 mA 起手；`curr_max_ma` 5000；过流阈值 4400 → 6400 | 插 PPS 充电头（`chgtype=8`） |
-| **UFCS** | 阶梯 3000 → 7000 mA 起手；过流阈值 5400 → 7500（**仅改公版 `ufcs_charge_third_strategy`**，不碰官方 100W `oplus` 路径） | 插公版 UFCS 充电头（`chgtype=15`） |
-| **SuperVOOC** | 阶梯 4.5A → 6.0A（8 项，保留原厂三档温度结构） | 插官方超级闪充头（`chgtype=14`） |
+<table>
+  <thead>
+    <tr>
+      <th align="left">协议</th>
+      <th align="left">改动内容</th>
+      <th align="left">触发条件</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>PPS</strong></td>
+      <td>阶梯 3000 → 5000 mA 起手；<code>curr_max_ma</code> 5000；过流阈值 4400 → 6400</td>
+      <td>插 PPS 充电头（<code>chgtype=8</code>）</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>UFCS</strong></td>
+      <td>阶梯 3000 → 7000 mA 起手；过流阈值 5400 → 7500（<strong>仅改公版 <code>ufcs_charge_third_strategy</code></strong>，不碰官方 100W <code>oplus</code> 路径）</td>
+      <td>插公版 UFCS 充电头（<code>chgtype=15</code>）</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><strong>SuperVOOC</strong></td>
+      <td>阶梯 4.5A → 6.0A（8 项，保留原厂三档温度结构）</td>
+      <td>插官方超级闪充头（<code>chgtype=14</code>）</td>
+    </tr>
+  </tbody>
+</table>
 
 四档内置策略：
 - **保守**：PPS 0–75% 约 40W、75–85% 33W、85% 后 22W，发热最小。
@@ -269,14 +568,57 @@ powershell -File build.ps1 -InitKeystore
 
 生态开源仓库分工一览（选谁不踩坑）：
 
-| 仓库 | 定位与适用范围 | 说明 / 协作与互斥规则 |
-| :--- | :--- | :--- |
-| [**`menghua-tempo`**](https://github.com/Menghua-ovo/menghua-tempo) | **综合主力入口** · 梦华萤律 | **配套主力模块（梦华萤律，原梦华 Ace 5 Pro 工具箱）**：欧加系充电管理与系统调校模块（**一加 Ace 5 Pro 深度定制**）；Rust 静态主控 + 5-KMI `cvchg.ko` + 五页分级 WebUI 与「萤律」APK；闭环控充、亮屏 8A、免 DTBO 55W PPS、真健康透视、亮屏自动恢复高刷、解容、触控/音量与 `PKR110` 专属单开关内置 `lz4kds` |
-| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker)（本仓） | **离线分区工具** · 萤律 DTBO `v2.0.1`（仅 `PKR110`） | 硬件级修改 Ace 5 Pro DTBO：解锁满血 5A PPS、公版 UFCS 7A、SuperVOOC 阶梯与双模式刷新率超频（标准 ≤144Hz / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB。**进阶可选，与梦华萤律双向协同**；**刷后严禁回锁 BL** |
-| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **独立 ZRAM 侧载仓** · `v1.1.2`（仅 `PKR110`） | 纯源码 CI 编译 GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` 模块（ColorOS 15/16/17 双变体 CRC 自动选包）；面向**只需独立 ZRAM 内存压缩、不装整套梦华萤律**的 Ace 5 Pro 用户，与梦华萤律内置单开关 **二选一（`rc=7` 自动让渡）** |
-| [**`ace5pro-pps5a-ko`**](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | **研究归档**（停更 · `v0.4`） | 原厂 3A DTBO 免改分区 5A PPS 早期 25 项可逆写入 PoC 实证归档（日常请直接用本工具箱或梦华萤律）；**严禁与梦华萤律 `cvchg.ko` 或上游 `op13-cvchg` 同时加载** |
-| [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | **历史归档**（停更 · `v1.0.0`） | 早期仅充电 DTBO 修改工具，已由本仓取代 |
-| [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | **历史归档**（停更 · `V1.1.1`） | 早期独立触控采样率模块，功能已并入 `menghua-tempo` |
+<table>
+  <thead>
+    <tr>
+      <th align="left">仓库</th>
+      <th align="left">定位与适用范围</th>
+      <th align="left">说明 / 协作与互斥规则</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/menghua-tempo"><strong><code>menghua-tempo</code></strong></a></td>
+      <td><strong>综合主力入口</strong> · 梦华萤律</td>
+      <td><strong>配套主力模块（梦华萤律，原梦华 Ace 5 Pro 工具箱）</strong>：欧加系充电管理与系统调校模块（<strong>一加 Ace 5 Pro 深度定制</strong>）；Rust 静态主控 + 5-KMI <code>cvchg.ko</code> + 五页分级 WebUI 与「萤律」APK；闭环控充、亮屏 8A、免 DTBO 55W PPS、真健康透视、亮屏自动恢复高刷、解容、触控/音量与 <code>PKR110</code> 专属单开关内置 <code>lz4kds</code></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker"><strong><code>ace5pro-dtbo-tweaker</code></strong></a>（本仓）</td>
+      <td><strong>离线分区工具</strong> · 萤律 DTBO <code>v2.0.1</code>（仅 <code>PKR110</code>）</td>
+      <td>硬件级修改 Ace 5 Pro DTBO：解锁满血 5A PPS、公版 UFCS 7A、SuperVOOC 阶梯与双模式刷新率超频（标准 ≤144Hz / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB。<strong>进阶可选，与梦华萤律双向协同</strong>；<strong>刷后严禁回锁 BL</strong></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-lz4kds-zram"><strong><code>ace5pro-lz4kds-zram</code></strong></a></td>
+      <td><strong>独立 ZRAM 侧载仓</strong> · <code>v1.1.2</code>（仅 <code>PKR110</code>）</td>
+      <td>纯源码 CI 编译 GPL-2.0 <code>LZ4KDS + SDDC</code> KSU <code>preinit</code> 模块（ColorOS 15/16/17 双变体 CRC 自动选包）；面向<strong>只需独立 ZRAM 内存压缩、不装整套梦华萤律</strong>的 Ace 5 Pro 用户，与梦华萤律内置单开关 <strong>二选一（<code>rc=7</code> 自动让渡）</strong></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-pps5a-ko"><strong><code>ace5pro-pps5a-ko</code></strong></a></td>
+      <td><strong>研究归档</strong>（停更 · <code>v0.4</code>）</td>
+      <td>原厂 3A DTBO 免改分区 5A PPS 早期 25 项可逆写入 PoC 实证归档（日常请直接用本工具箱或梦华萤律）；<strong>严禁与梦华萤律 <code>cvchg.ko</code> 或上游 <code>op13-cvchg</code> 同时加载</strong></td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker"><code>ace5pro-dtbo-charging-tweaker</code></a></td>
+      <td><strong>历史归档</strong>（停更 · <code>v1.0.0</code>）</td>
+      <td>早期仅充电 DTBO 修改工具，已由本仓取代</td>
+    </tr>
+  </tbody>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/Menghua-ovo/Ace5Pro-Touch-Module"><code>Ace5Pro-Touch-Module</code></a></td>
+      <td><strong>历史归档</strong>（停更 · <code>V1.1.1</code>）</td>
+      <td>早期独立触控采样率模块，功能已并入 <code>menghua-tempo</code></td>
+    </tr>
+  </tbody>
+</table>
 
 更多文档：[AVB.md](AVB.md)（AVB 分区结构分析与实测证据）· [COMPAT.md](COMPAT.md)（与梦华萤律的三协议协同实测）· [AGENTS.md](AGENTS.md)（架构地图、红线与开发踩坑清单）
 
