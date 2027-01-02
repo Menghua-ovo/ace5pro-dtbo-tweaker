@@ -158,6 +158,9 @@ DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详
    - **物理原因**：`AA590` 面板真实扫描率 = `分频器基频(P1F:A4) × 内部锁相环倍率(P22:E9)`。所有超频档分频码均按满幅锁相态 `E9 = 0x7f`（`+17.1%`）标定，而 `P22:E9` 是屏幕芯片内部自动跟踪的只读状态寄存器，静态 DTBO 无法强行赋值。
    - **往上切超频档跑不满（`144 → 130 Hz` / `185 → 170 Hz`）**：从刚开机或刚亮屏的低刷冷态（`E9 = 0x0a`）跨大步直点时，超出锁相环单步捕获带宽导致 `E9` 卡在半程。**只需先按顺序点一下 `165 → 170 Hz` 把锁相环拉满到 `0x7f`，再切 `185 / 218`（或回切 `144`）即可全档精准跑满**；搭配 [**梦华萤律**](https://github.com/Menghua-ovo/menghua-tempo) 开启「亮屏恢复超频高刷（跳板中间档设为 `170 Hz`）」即可自动代劳。
    - **从高刷切回低刷偏高（`60 → 70 Hz` / `120 → 140.7 Hz`）**：亮屏热切回原生 `60 / 120 Hz` 时分频器已还原，但芯片锁相环仍保持 `+17.1%`（`60 × 1.171 ≈ 70.2 Hz`、`120 × 1.171 ≈ 140.7 Hz`），**息屏再亮屏一次**触发面板硬件复位即可回到标准 `60.0 / 120.1 Hz`。
+3. **锁屏 / 息屏指纹下方细绿线与首次亮屏发绿（`v2.0.1` 底层修复 + 静态 DTBO 边界说明）**：
+   - **底层成因与 `v2.0.1` 修复**：一加 Ace 5 Pro 采用紧贴底边的短焦光学指纹。旧版 `v2.0.0` 在 `144–170 Hz` 下锁屏进入 `LP1`（息屏指纹 / AOD）时仍保持 `AD296` 短消隐时序（`A5=0x04, E1=2B8F`），且 `OFF → ON → LP1` 点亮息屏指纹约 `1.15 ms` 后被 `post-panel-on` 异步覆写回 `AD296`、单脉冲类 DC 亮度区唤醒缺少 `aod-off-compensation-onepulse-command` 同步，会导致**息屏指纹下方出现细绿线、随后首次亮屏发绿（再锁屏点亮一次即恢复）**。**`v2.0.1` 已完整修复上述三处命令链路**（并同步为标准模式 `>120 Hz` 节点清零 `hpwm/bigdc-min-fps` 驻留帧），遇到该现象的 `v2.0.0` 用户请升级 `v2.0.1` 并**载入原厂备份或 OTA 原版 DTBO 重新生成刷入**。
+   - **静态 DTBO 锁屏指纹就绪层（`UIR`）说明**：该现象纯属时序与 Gamma LUT 状态叠加，**绝不会伤屏或烧屏**。由于静态 DTBO 不带后台内核守护，若在超频档直接锁屏后重亮停留在锁屏界面，面板光学指纹就绪层 `UIR`（按原厂 `120 Hz` 标定）与 `AD296` 叠加仍可能出现轻微暗场泛绿，解锁进桌面、切回 `120 Hz` 或在系统设置中关闭「息屏指纹图标」即可消除。
 
 ### 恢复与救砖
 
@@ -192,9 +195,9 @@ DTBO 层放开硬件能力边界，模块层负责运行时控流与保护（详
 <summary><b>点击展开：双模式刷新率超频（标准 ADFR ≤144Hz & 超限 AD296 218Hz）</b></summary>
 
 - **标准 ADFR 模式（推荐 ≤144 Hz · 单刷免守护）**：
-  - 以原厂 `timing@oplus_fhd_120` 为模板派生新档位，自动补齐 `high-precision-fps 3..7` 与 `min-fps 2..7` 索引命令并消除重复 `120 Hz` 节点；单刷 DTBO 无需任何后台守护进程即可开箱使用（受原厂 DDIC 主分频限制，物理硬件 TE 上限约 `141 Hz`）。
+  - 以原厂 `timing@oplus_fhd_120` 为模板派生新档位，自动补齐 `adfr / hpwm / bigdc` 三路 `high-precision-fps 3..7`、将 `>120 Hz` 超频节点的 `min-fps` 全量钳位至零插帧（`83/84=00 00`，消除锁屏底边驻留绿条）并消除重复 `120 Hz` 节点；单刷 DTBO 无需任何后台守护进程即可开箱使用（受原厂 DDIC 主分频限制，物理硬件 TE 上限约 `141 Hz`）。
 - **超限 AD296 模式（144–218 / 223 Hz 真物理高刷）**：
-  - 解锁 `AA590` 面板 `Page 0x1F` 主分频器（双槽同步写入 `A4[0..1] / A5[0..1]` 兼容高频 PWM 与中高亮单脉冲类 DC）与 `Page 0x22:E1=2B8F` 高频行时序包络，同步注入 `on / post-panel-on / nolp / timing-switch` 及 `timming-switch-pwm-mode1/2`、`aod-off-pwm-mode1/2` 全量替换命令集。
+  - 解锁 `AA590` 面板 `Page 0x1F` 主分频器（双槽同步写入 `A4[0..1] / A5[0..1]` 兼容高频 PWM 与中高亮单脉冲类 DC）与 `Page 0x22:E1=2B8F` 高频行时序包络，同步注入 `on / nolp / timing-switch` 及 `timming-switch-pwm-mode1/2`、`aod-off-pwm-mode1/2`、`aod-off-compensation[-onepulse]`、`ultra-low-power-aod-off` 全量替换命令集；同时在超频档 `LP1/LP2` 头部前置单突发批处理原厂 `120 Hz` 时序还原包（`0x5C/0x3A/1D80`）并规避 `post-panel-on` 异步覆写息屏指纹（仅原厂 `60/90/120 Hz` 节点保留 `post-panel-on` 兜底还原）。
   - 内置 SM8750 D-PHY v4 20-bit 定点计算器实时生成逐档 14 字节物理层时序，归零 `mdp-transfer-time-us` 触发内核精确重算传输窗口，并清零 18 组 `adfr/hpwm/bigdc-min-fps` 的 `P2D:83/84` 消除高频底边横亮线。
   - **三大硬件安全防呆**：① 首槽 `child[0]` 硬锁原厂 `timing@sdc_fhd_120` 彻底杜绝冷启动开机动画花屏；② `60/90 Hz` 直通原厂原生 `sdc_fhd_60/90` 节点（零花屏且兼容 Scene 悬浮窗显隐条件），`>170 Hz` 自动补齐 `165/170 Hz` 物理 MIPI 时钟 FLL 锁相桥接档；③ 支持标准晶振体质（`16770` → `218 Hz`）与高频晶振体质（`17250` → `223 Hz`），Java 后端硬锁 `A4 >= 0x4D` 封死 `<=0x4C` 像素电容欠放延迟残影区。
   - **FLL 锁相环（`P22:E9`）切档规律**：单刷静态 DTBO 无后台守护时，从低刷冷态直跳高频若出现 `144→130 Hz` 或 `185→170 Hz`，先顺点 `165 → 170 Hz` 将 `P22:E9` 牵引至满幅 `0x7f (+17.1%)` 后再切目标档即可精准跑满；从高刷热切回 `60/120 Hz` 时因 `E9=0x7f` 保持会暂跑 `70.2 / 140.7 Hz`，息屏重亮一次即复位归零。
@@ -266,8 +269,8 @@ powershell -File build.ps1 -InitKeystore
 | 仓库 | 定位与适用范围 | 说明 / 协作与互斥规则 |
 | :--- | :--- | :--- |
 | [**`menghua-tempo`**](https://github.com/Menghua-ovo/menghua-tempo) | **综合主力入口** · 梦华萤律 | **配套主力模块（梦华萤律，原梦华 Ace 5 Pro 工具箱）**：欧加系充电管理与系统调校模块（**一加 Ace 5 Pro 深度定制**）；Rust 静态主控 + 5-KMI `cvchg.ko` + 五页分级 WebUI 与「萤律」APK；闭环控充、亮屏 8A、免 DTBO 55W PPS、真健康透视、亮屏自动恢复高刷、解容、触控/音量与 `PKR110` 专属单开关内置 `lz4kds` |
-| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker)（本仓） | **离线分区工具** · 萤律 DTBO `v2.0.0`（仅 `PKR110`） | 硬件级修改 Ace 5 Pro DTBO：解锁满血 5A PPS、公版 UFCS 7A、SuperVOOC 阶梯与双模式刷新率超频（标准 ≤144Hz / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB。**进阶可选，与梦华萤律双向协同**；**刷后严禁回锁 BL** |
-| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **独立 ZRAM 侧载仓** · `v1.1.1`（仅 `PKR110`） | 纯源码 CI 编译 GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` 模块（ColorOS 15/16/17 双变体 CRC 自动选包）；面向**只需独立 ZRAM 内存压缩、不装整套梦华萤律**的 Ace 5 Pro 用户，与梦华萤律内置单开关 **二选一（`rc=7` 自动让渡）** |
+| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker)（本仓） | **离线分区工具** · 萤律 DTBO `v2.0.1`（仅 `PKR110`） | 硬件级修改 Ace 5 Pro DTBO：解锁满血 5A PPS、公版 UFCS 7A、SuperVOOC 阶梯与双模式刷新率超频（标准 ≤144Hz / 超限 AD296 真物理 218Hz）；解锁态免禁 AVB。**进阶可选，与梦华萤律双向协同**；**刷后严禁回锁 BL** |
+| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **独立 ZRAM 侧载仓** · `v1.1.2`（仅 `PKR110`） | 纯源码 CI 编译 GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` 模块（ColorOS 15/16/17 双变体 CRC 自动选包）；面向**只需独立 ZRAM 内存压缩、不装整套梦华萤律**的 Ace 5 Pro 用户，与梦华萤律内置单开关 **二选一（`rc=7` 自动让渡）** |
 | [**`ace5pro-pps5a-ko`**](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | **研究归档**（停更 · `v0.4`） | 原厂 3A DTBO 免改分区 5A PPS 早期 25 项可逆写入 PoC 实证归档（日常请直接用本工具箱或梦华萤律）；**严禁与梦华萤律 `cvchg.ko` 或上游 `op13-cvchg` 同时加载** |
 | [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | **历史归档**（停更 · `v1.0.0`） | 早期仅充电 DTBO 修改工具，已由本仓取代 |
 | [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | **历史归档**（停更 · `V1.1.1`） | 早期独立触控采样率模块，功能已并入 `menghua-tempo` |

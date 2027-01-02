@@ -359,7 +359,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:18
     <div class="title-wrap">
       <div class="title-row">
         <h1>萤律 DTBO</h1>
-        <span class="ver-tag">v2.0</span>
+        <span class="ver-tag">v2.0.1</span>
       </div>
       <p>
         <svg class="sub-mono-wing" viewBox="0 0 416 416" aria-hidden="true">
@@ -654,7 +654,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:18
         <li><b>生成 → 刷入</b><br>点「生成镜像」，看日志确认改动条数；无误后点「刷入」，程序会自动备份到 <code>Download/dtbo_backups/</code>。</li>
         <li><b>重启生效</b><br>点右上角的 <b>⏻</b> 重启按钮。不重启改动不会生效。</li>
       </ol>
-      <p><b>超限 AD296 切档小贴士</b><br>① 悬浮窗切档若慢半拍，请在 Scene 等工具中改选 <code>SurfaceFlinger</code> 强制模式（绕过 ColorOS 软切防抖），并停用其他纯 KO 高刷模块防抢档；<br>② 静态 DTBO 无法直接改写面板只读锁相环（<code>P22:E9</code>）：若单刷无后台守护时直点出现 <code>144→130Hz</code> 或 <code>185→170Hz</code>，<b>先顺点一次 <code>165 → 170Hz</code> 拉满锁相后再切目标档即可精准跑满</b>；从高刷热切回 <code>60/120Hz</code> 暂跑 <code>70/140Hz</code> 属 <code>+17.1%</code> 锁相残留，息屏重亮一次即恢复原厂帧率。</p>
+      <p><b>超限 AD296 切档小贴士</b><br>① 悬浮窗切档若慢半拍，请在 Scene 等工具中改选 <code>SurfaceFlinger</code> 强制模式（绕过 ColorOS 软切防抖），并停用其他纯 KO 高刷模块防抢档；<br>② 静态 DTBO 无法直接改写面板只读锁相环（<code>P22:E9</code>）：若单刷无后台守护时直点出现 <code>144→130Hz</code> 或 <code>185→170Hz</code>，<b>先顺点一次 <code>165 → 170Hz</code> 拉满锁相后再切目标档即可精准跑满</b>；从高刷热切回 <code>60/120Hz</code> 暂跑 <code>70/140Hz</code> 属 <code>+17.1%</code> 锁相残留，息屏重亮一次即恢复原厂帧率；<br>③ <b>锁屏 / 息屏指纹绿线与发绿说明</b>：<code>v2.0.1</code> 已为 <code>LP1/LP2</code> 息屏进入前置原厂 <code>120Hz</code> 时序还原、移除超频档 <code>post-panel-on</code> 异步覆写并补齐单脉冲类 DC <code>aod-off-compensation-onepulse</code> 唤醒补偿（旧版用户请用原厂/OTA 基座重新生成刷入）；若单刷静态 DTBO 在高刷下锁屏仍受屏下光学指纹 <code>UIR</code> 就绪层叠加出现轻微泛绿（不伤屏，解锁即消），可在系统设置关闭「息屏指纹图标」或息屏重亮一次复位。</p>
       <p class="hi"><b>出问题怎么办</b><br>能进系统：用「备份与恢复」一键还原。<br>进不去系统：<code>fastboot flash dtbo_a 备份文件</code>。</p>
   </div>
 
@@ -688,7 +688,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:18
   <div class="about-sub">一加 Ace 5 Pro（PKR110）离线底层硬件破限工坊｜55W PPS · 7A UFCS · 218Hz 真物理高刷 · 免禁 AVB</div>
 
   <div class="kv"><span>作者</span><b>使一颗心免于哀伤_ (Menghua-ovo)</b></div>
-  <div class="kv"><span>当前版本（点按复制）</span><b class="copy-kv" data-copy="萤律 DTBO v2.0.0 (5)" data-label="版本信息">v2.0.0 (Build 5)</b></div>
+  <div class="kv"><span>当前版本（点按复制）</span><b class="copy-kv" data-copy="萤律 DTBO v2.0.1 (6)" data-label="版本信息">v2.0.1 (Build 6)</b></div>
   <div class="kv" style="border-bottom:0;margin-bottom:4px"><span>运行策略与协议</span><b>纯离线无联网权限 · GPL-2.0</b></div>
 
   <div class="about-row">

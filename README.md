@@ -127,6 +127,9 @@ DTBO unlocks hardware limits while the module handles closed-loop control and pr
 2. **FLL phase-lock behavior (`AA590` panel)**: Actual scan rate = `Divider (P1F:A4) × Internal FLL (P22:E9)`. All OC dividers are calibrated for saturated FLL (`E9 = 0x7f`, `+17.1%`).
    - If jumping straight from cold low-Hz (`E9 = 0x0a`) lands at `144→130 Hz` or `185→170 Hz`, step through `165 → 170 Hz` first to saturate FLL (or enable Menghua Tempo's display OC restore with `170 Hz` bridge).
    - When hot-switching back to native `60 / 120 Hz` while `E9=0x7f` is still latched (`70.2 / 140.7 Hz`), toggle screen off/on once to reset the panel cleanly to `60.0 / 120.1 Hz`.
+3. **Screen-off fingerprint green line & AOD/Lock-Screen green tint (`v2.0.1` fix + static DTBO boundary)**:
+   - **Root cause & `v2.0.1` fix**: Ace 5 Pro uses a bottom-edge short-focus optical fingerprint sensor. In `v2.0.0`, entering `LP1` (screen-off fingerprint / AOD) from `144–170 Hz` kept `AD296` horizontal blanking (`A5=0x04, E1=2B8F`), `post-panel-on` re-asserted `AD296` ~1.15 ms after `LP1`, and `aod-off-compensation-onepulse-command` (`1-Pulse DC` wake) lacked timing sync—causing a temporary bottom green line under the screen-off FOD icon and a green tint on the first wake from AOD. **`v2.0.1` fixes all three command paths** (plus Standard Mode `hpwm/bigdc-min-fps` zeroing on `>120 Hz` nodes); `v2.0.0` users should re-patch from a clean stock backup or OTA DTBO.
+   - **Static DTBO Lock-Screen FOD (`UIR`) note**: Because static DTBO runs no background daemon, waking directly to the Lock Screen while an OC mode is still active overlaps `AD296` with the optical FOD `UIR` layer (factory-calibrated for `120 Hz`), which can look slightly green until unlocked or toggled off/on once (completely harmless to the panel; disabling the screen-off fingerprint icon or switching back to `120 Hz` avoids it).
 
 ### Recovery
 
@@ -155,8 +158,8 @@ Presets: **Conservative** (~40W/33W/22W PPS), **Default** (~49.5W/33W/27W PPS, s
 <details>
 <summary><b>Expand: Dual-Mode OC Architecture (Standard ADFR ≤144 Hz & Extended AD296 218 Hz)</b></summary>
 
-- **Standard ADFR (≤144 Hz, daemon-free)**: Clones `timing@oplus_fhd_120`, auto-fills `high-precision-fps 3..7` and `min-fps 2..7` commands, deduplicates `120 Hz` (hardware TE ceiling ~141 Hz without DDIC divider unlock).
-- **Extended AD296 (144–218 / 223 Hz true physical)**: Unlocks `AA590` `Page 0x1F` dual-slot divider (`A4[0..1]` / `A5[0..1]`) + `Page 0x22:E1=2B8F` envelope across `on / post-panel-on / nolp / timing-switch / pwm-mode1/2 / aod-off-pwm-mode1/2`. Computes exact 14-byte SM8750 D-PHY v4 timings in 20-bit fixed point, zeroes `mdp-transfer-time-us` and 18 `min-fps` `P2D:83/84` entries, locks `child[0]` to `sdc_fhd_120`, passes native `60/90 Hz` straight through, injects `165/170 Hz` FLL bridges, supports standard (`16770` → `218 Hz`) and high-bin (`17250` → `223 Hz`) panels, and hard-locks `A4 >= 0x4D` in Java to block ghosting zones.
+- **Standard ADFR (≤144 Hz, daemon-free)**: Clones `timing@oplus_fhd_120`, auto-fills `adfr / hpwm / bigdc` `high-precision-fps 3..7` and clamps `min-fps` on `>120 Hz` nodes to zero frame-hold (`83/84=00 00`), deduplicating `120 Hz` (hardware TE ceiling ~141 Hz without DDIC divider unlock).
+- **Extended AD296 (144–218 / 223 Hz true physical)**: Unlocks `AA590` `Page 0x1F` dual-slot divider (`A4[0..1]` / `A5[0..1]`) + `Page 0x22:E1=2B8F` envelope across `on / nolp / timing-switch / timming-switch-pwm-mode1/2 / aod-off-pwm-mode1/2 / aod-off-compensation[-onepulse] / ultra-low-power-aod-off`, prepends single-burst batched stock `120 Hz` restore (`0x5C/0x3A/1D80`) to `LP1/LP2` (avoiding `post-panel-on` race on OC nodes), computes exact 14-byte SM8750 D-PHY v4 timings in 20-bit fixed point, zeroes `mdp-transfer-time-us` and 18 `min-fps` `P2D:83/84` entries, locks `child[0]` to `sdc_fhd_120`, passes native `60/90 Hz` straight through, injects `165/170 Hz` FLL bridges, supports standard (`16770` → `218 Hz`) and high-bin (`17250` → `223 Hz`) panels, and hard-locks `A4 >= 0x4D` in Java to block ghosting zones.
 
 </details>
 
@@ -212,8 +215,8 @@ Output: `dist/menghua-ovo-ace5pro-dtbo-tweaker-v<version>.apk` (version sourced 
 | Repository | Scope & Role | Notes / Coexistence |
 | :--- | :--- | :--- |
 | [**`menghua-tempo`**](https://github.com/Menghua-ovo/menghua-tempo) | **Primary Suite** · Menghua Tempo | All-in-one OPLUS/OnePlus charging & system tuning module (**tailored for Ace 5 Pro**): Rust daemon + 5-KMI `cvchg.ko` + 5+20 WebUI & companion App |
-| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker) (this repo) | **Offline DTBO Tool** · Tempo DTBO `v2.0.0` (`PKR110` only) | Hardware-level DTBO unlocker (5A PPS, 7A UFCS, SuperVOOC, ≤144 Hz / 218 Hz OC, AVB-safe); optional companion to Menghua Tempo; **never relock BL** |
-| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **Standalone ZRAM** · `v1.1.1` (`PKR110` only) | Pure-source GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` module (ColorOS 15–17); choose either this or Menghua Tempo built-in (`rc=7` auto-yield) |
+| [**`ace5pro-dtbo-tweaker`**](https://github.com/Menghua-ovo/ace5pro-dtbo-tweaker) (this repo) | **Offline DTBO Tool** · Tempo DTBO `v2.0.1` (`PKR110` only) | Hardware-level DTBO unlocker (5A PPS, 7A UFCS, SuperVOOC, ≤144 Hz / 218 Hz OC, AVB-safe); optional companion to Menghua Tempo; **never relock BL** |
+| [**`ace5pro-lz4kds-zram`**](https://github.com/Menghua-ovo/ace5pro-lz4kds-zram) | **Standalone ZRAM** · `v1.1.2` (`PKR110` only) | Pure-source GPL-2.0 `LZ4KDS + SDDC` KSU `preinit` module (ColorOS 15–17); choose either this or Menghua Tempo built-in (`rc=7` auto-yield) |
 | [**`ace5pro-pps5a-ko`**](https://github.com/Menghua-ovo/ace5pro-pps5a-ko) | **Research Archive** (EOL · `v0.4`) | Early reversible 5A PPS kernel PoC; **never load alongside `cvchg.ko`** |
 | [`ace5pro-dtbo-charging-tweaker`](https://github.com/Menghua-ovo/ace5pro-dtbo-charging-tweaker) | **Archived** (EOL · `v1.0.0`) | Early charging-only DTBO tweaker, superseded by this repository |
 | [`Ace5Pro-Touch-Module`](https://github.com/Menghua-ovo/Ace5Pro-Touch-Module) | **Archived** (EOL · `V1.1.1`) | Early standalone touch sampling rate module, merged into `menghua-tempo` |

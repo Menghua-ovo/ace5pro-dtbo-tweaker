@@ -909,16 +909,76 @@ public final class DtboTool {
         return b;
     }
 
-    /** 把节点的 ADFR 切档命令补齐到 count 档（hp 3..7 / min 2..7） */
-    private static void ensureAdfrCommands(Node nd, int count) {
+    private static byte[] clonePropData(Node nd, String name, byte[] fallback) {
+        Prop p = nd.prop(name);
+        return (p != null && p.data != null && p.data.length > 0)
+                ? p.data.clone()
+                : (fallback == null ? null : fallback.clone());
+    }
+
+    /**
+     * 把节点的 ADFR 切档命令补齐到 count 档，并修正 min-fps 映射错位与高频底边绿条：
+     * 1) high-precision 3..last 同步补齐 adfr / hpwm / bigdc 三路命令；
+     * 2) adfrMin8 仅末位 (minCount - 1) 为 30Hz，中间项 1..(minCount - 2) 均为高刷档，
+     *    旧逻辑保留原厂 index=1 的 30Hz 命令（hpwm P2D:83=03 00 / bigdc P2D:84=03 00），
+     *    会导致锁屏触发 index=1 时在超频时钟下驻留 3 帧产生底边绿条；
+     * 3) >120Hz 超频节点将全部 min-fps 1..last 钳位至 index=0 零插帧命令（83/84=00 00），
+     *    <=120Hz 原厂节点将原 30Hz 命令准确迁移到末位 (minCount - 1)。
+     */
+    private static void ensureAdfrCommands(Node nd, int count, int minCount, boolean isOcNode) {
         int last = Math.max(0, count - 1);
+        byte[] hpwmHp0 = clonePropData(nd, "qcom,mdss-dsi-hpwm-adfr-high-precision-fps-0-command", null);
+        byte[] bigdcHp0 = clonePropData(nd, "qcom,mdss-dsi-bigdc-adfr-high-precision-fps-0-command", null);
+
         for (int i = 3; i <= last; i++) {
-            setProp(nd, "qcom,mdss-dsi-adfr-high-precision-fps-" + i + "-command", ADFR_HP_CMD);
-            setProp(nd, "qcom,mdss-dsi-adfr-high-precision-fps-" + i + "-command-state", ADFR_CMD_STATE);
+            setProp(nd, "qcom,mdss-dsi-adfr-high-precision-fps-" + i + "-command", ADFR_HP_CMD.clone());
+            setProp(nd, "qcom,mdss-dsi-adfr-high-precision-fps-" + i + "-command-state", ADFR_CMD_STATE.clone());
+            if (hpwmHp0 != null) {
+                setProp(nd, "qcom,mdss-dsi-hpwm-adfr-high-precision-fps-" + i + "-command", hpwmHp0.clone());
+                setProp(nd, "qcom,mdss-dsi-hpwm-adfr-high-precision-fps-" + i + "-command-state", ADFR_CMD_STATE.clone());
+            }
+            if (bigdcHp0 != null) {
+                setProp(nd, "qcom,mdss-dsi-bigdc-adfr-high-precision-fps-" + i + "-command", bigdcHp0.clone());
+                setProp(nd, "qcom,mdss-dsi-bigdc-adfr-high-precision-fps-" + i + "-command-state", ADFR_CMD_STATE.clone());
+            }
         }
-        for (int i = 2; i <= last; i++) {
-            setProp(nd, "qcom,mdss-dsi-adfr-min-fps-" + i + "-command", ADFR_MIN_CMD);
-            setProp(nd, "qcom,mdss-dsi-adfr-min-fps-" + i + "-command-state", ADFR_CMD_STATE);
+
+        int oldMin30Idx = 1;
+        Prop oldMinTbl = nd.prop("oplus,adfr-min-fps-mapping-table");
+        if (oldMinTbl != null && oldMinTbl.data != null && oldMinTbl.data.length >= 8) {
+            int oldLen = oldMinTbl.data.length / 4;
+            for (int k = 0; k < oldLen; k++) {
+                if (rd32(oldMinTbl.data, k * 4) == 30) { oldMin30Idx = k; break; }
+            }
+        }
+
+        byte[] adfrMin0 = clonePropData(nd, "qcom,mdss-dsi-adfr-min-fps-0-command", ADFR_MIN_CMD);
+        byte[] hpwmMin0 = clonePropData(nd, "qcom,mdss-dsi-hpwm-adfr-min-fps-0-command", null);
+        byte[] bigdcMin0 = clonePropData(nd, "qcom,mdss-dsi-bigdc-adfr-min-fps-0-command", null);
+
+        byte[] adfrMin30 = clonePropData(nd, "qcom,mdss-dsi-adfr-min-fps-" + oldMin30Idx + "-command", adfrMin0);
+        byte[] hpwmMin30 = clonePropData(nd, "qcom,mdss-dsi-hpwm-adfr-min-fps-" + oldMin30Idx + "-command", hpwmMin0);
+        byte[] bigdcMin30 = clonePropData(nd, "qcom,mdss-dsi-bigdc-adfr-min-fps-" + oldMin30Idx + "-command", bigdcMin0);
+
+        int min30Idx = Math.max(0, minCount - 1);
+        int lastMin = Math.max(last, min30Idx);
+        for (int i = 1; i <= lastMin; i++) {
+            boolean use30 = (!isOcNode) && (min30Idx >= 1) && (i == min30Idx);
+            byte[] aCmd = use30 ? adfrMin30 : adfrMin0;
+            byte[] hCmd = use30 ? hpwmMin30 : hpwmMin0;
+            byte[] bCmd = use30 ? bigdcMin30 : bigdcMin0;
+            if (aCmd != null) {
+                setProp(nd, "qcom,mdss-dsi-adfr-min-fps-" + i + "-command", aCmd.clone());
+                setProp(nd, "qcom,mdss-dsi-adfr-min-fps-" + i + "-command-state", ADFR_CMD_STATE.clone());
+            }
+            if (hCmd != null) {
+                setProp(nd, "qcom,mdss-dsi-hpwm-adfr-min-fps-" + i + "-command", hCmd.clone());
+                setProp(nd, "qcom,mdss-dsi-hpwm-adfr-min-fps-" + i + "-command-state", ADFR_CMD_STATE.clone());
+            }
+            if (bCmd != null) {
+                setProp(nd, "qcom,mdss-dsi-bigdc-adfr-min-fps-" + i + "-command", bCmd.clone());
+                setProp(nd, "qcom,mdss-dsi-bigdc-adfr-min-fps-" + i + "-command-state", ADFR_CMD_STATE.clone());
+            }
         }
     }
 
@@ -1084,10 +1144,10 @@ public final class DtboTool {
         adfrMin8[mn - 1] = 30;
         for (Node c : tim.children) {
             if (!c.name.startsWith("timing@oplus_fhd_")) continue;
+            ensureAdfrCommands(c, n, mn, framerateOf(c) > 120);
             setU32(c, "oplus,adfr-osync-hw-stabilize-frame-config-table", adfr8);
             setU32(c, "oplus,adfr-high-precision-fps-mapping-table", adfr8);
             setU32(c, "oplus,adfr-min-fps-mapping-table", adfrMin8);
-            ensureAdfrCommands(c, n);
         }
 
         // ---- 7. 重排：新档位降序在前，原厂节点在后 ----
@@ -1126,8 +1186,9 @@ public final class DtboTool {
 
     private static final byte[] AD296_HEAD_SIG  = hexToBytes("39000040000004ff5aa51f");
     private static final byte[] AD296_TAIL_SIG  = hexToBytes("39000000000004ff5aa500");
+    private static final byte[] AD296_TAIL_BATCHED_SIG = hexToBytes("39000040000004ff5aa500");
     private static final byte[] LP_STATE_BYTES  = "dsi_lp_mode\0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    private static final byte[] AD296_MARK_VAL  = "menghua-dtbo-ad296-v1\0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    private static final byte[] AD296_MARK_VAL  = "menghua-dtbo-ad296-v2\0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     /** 扫描 DSI 命令字节流定位末尾 0x29 (Display On) 数据包的起始偏移（兼容 ColorOS 15–17 任意 wait/short-write 编码） */
     private static int findDisplayOnTailOffset(byte[] cmd) {
@@ -1145,10 +1206,18 @@ public final class DtboTool {
         return (pos == cmd.length && lastPktCmd == 0x29) ? lastPktOff : -1;
     }
 
+    private static final String[] LP_ENTER_CMD_PROPS = {
+            "qcom,mdss-dsi-lp1-command",
+            "qcom,mdss-dsi-lp2-command"
+    };
+
     private static final String[] PWM_REPLACE_CMD_PROPS = {
+            "qcom,mdss-dsi-nolp-hpwm-command",
+            "qcom,mdss-dsi-ultra-low-power-aod-off-command",
             "qcom,mdss-dsi-aod-off-pwm-mode1-command",
             "qcom,mdss-dsi-aod-off-pwm-mode2-command",
             "qcom,mdss-dsi-aod-off-compensation-command",
+            "qcom,mdss-dsi-aod-off-compensation-onepulse-command",
             "qcom,mdss-dsi-pwm-timing-switch-l1-command",
             "qcom,mdss-dsi-pwm-timing-switch-l2-command",
             "qcom,mdss-dsi-pwm-timing-switch-l3-command",
@@ -1402,6 +1471,21 @@ public final class DtboTool {
         return cur;
     }
 
+    private static byte[] stripAd296Head(byte[] cmd) {
+        byte[] cur = cmd;
+        while (cur != null && cur.length >= 109) {
+            if (startsAt(cur, 0, AD296_HEAD_SIG)
+                    && (startsAt(cur, 98, AD296_TAIL_SIG) || startsAt(cur, 98, AD296_TAIL_BATCHED_SIG))) {
+                byte[] next = new byte[cur.length - 109];
+                System.arraycopy(cur, 109, next, 0, next.length);
+                cur = next;
+            } else {
+                break;
+            }
+        }
+        return cur;
+    }
+
     private static byte[] concatBytes(byte[] a, byte[] b) {
         byte[] out = new byte[a.length + b.length];
         System.arraycopy(a, 0, out, 0, a.length);
@@ -1424,6 +1508,11 @@ public final class DtboTool {
         removeProp(nd, "qcom,mdss-dsi-post-panel-on-command-state");
         removeProp(nd, "menghua-ad296-oc");
         removeProp(nd, "fy-oc-mark");
+
+        for (String k : LP_ENTER_CMD_PROPS) {
+            Prop p = nd.prop(k);
+            if (p != null) p.data = stripAd296Head(p.data);
+        }
 
         String[] tailProps = new String[2 + PWM_REPLACE_CMD_PROPS.length];
         tailProps[0] = "qcom,mdss-dsi-nolp-command";
@@ -1449,7 +1538,32 @@ public final class DtboTool {
         return nd;
     }
 
-    private static void injectSwitchAndWakeAd296(Node nd, byte[] ad296Blob) {
+    /**
+     * 在 >120Hz 超频节点的 LP1 / LP2（进入息屏指纹 / AOD）命令头部前置单突发批处理原厂时序还原包
+     * （0x5C / 0x3A / 1D80，第 6 包置 batch=0x40 融入同一 dsi_hs_sync1_mode 突发），
+     * 确保在写入 P53:85=CCE1 / P51:C2=4646464600 与 DCS 0x39 前先行退回原厂 120Hz 行时序，
+     * 消除超频态进入息屏指纹时的底边绿线与 AOD 补偿错位（绝不触碰 DCS 0x39 之后的 aod-high/low）。
+     */
+    private static void prependLpStockRestoreBatched(Node nd, byte[] restoreBlob) {
+        byte[] batchedRestore = restoreBlob.clone();
+        batchedRestore[101] = 0x40; // p5 batch=true，与后续 lp1/lp2 命令保持同一 HS 突发
+        for (String k : LP_ENTER_CMD_PROPS) {
+            Prop p = nd.prop(k);
+            if (p != null && p.data != null && p.data.length > 0) {
+                setProp(nd, k, concatBytes(batchedRestore, p.data));
+            }
+        }
+    }
+
+    /**
+     * 注入切档与 AOD 唤醒命令集。
+     * 注意：原厂 AA590 无 post-panel-on-command；ColorOS 点亮息屏指纹（OFF -> ON -> LP1）时，
+     * dsi_panel_post_enable 会在 SDE_MODE_DPMS_LP1 之后约 1.15ms 异步触发！
+     * 故 >120Hz 超频节点严禁注入 post-panel-on-command（亮屏已由 on-command 在 0x29 前注入，
+     * AOD 退出已由 nolp / aod-off-compensation[-onepulse] / aod-off-pwm-mode2 全量覆盖），
+     * 仅原厂 120/90/60 节点保留 post-panel-on 原厂时序兜底还原。
+     */
+    private static void injectSwitchAndWakeAd296(Node nd, byte[] ad296Blob, boolean injectPostPanelOn) {
         String[] baseKeys = {"qcom,mdss-dsi-nolp-command", "qcom,mdss-dsi-timing-switch-command"};
         for (String k : baseKeys) {
             Prop p = nd.prop(k);
@@ -1462,8 +1576,10 @@ public final class DtboTool {
                 setProp(nd, k, concatBytes(p.data, ad296Blob));
             }
         }
-        setProp(nd, "qcom,mdss-dsi-post-panel-on-command-state", LP_STATE_BYTES.clone());
-        setProp(nd, "qcom,mdss-dsi-post-panel-on-command", ad296Blob.clone());
+        if (injectPostPanelOn) {
+            setProp(nd, "qcom,mdss-dsi-post-panel-on-command-state", LP_STATE_BYTES.clone());
+            setProp(nd, "qcom,mdss-dsi-post-panel-on-command", ad296Blob.clone());
+        }
     }
 
     private static void zeroAllAdfrMinFpsCmds(Node nd) {
@@ -1568,7 +1684,7 @@ public final class DtboTool {
 
         // 1. 首槽 child[0] 硬锁原厂 120Hz（防开机动画冷启花屏 + 显式写入还原包）
         Node nd120 = cloneCleanSdcNode(raw120, "timing@sdc_fhd_120");
-        injectSwitchAndWakeAd296(nd120, restoreBlob);
+        injectSwitchAndWakeAd296(nd120, restoreBlob, true);
         setProp(nd120, "menghua-ad296-oc", AD296_MARK_VAL.clone());
         outChildren.add(nd120);
         r.updated++;
@@ -1577,7 +1693,7 @@ public final class DtboTool {
         if (want60) {
             if (raw60 != null) {
                 Node nd60 = cloneCleanSdcNode(raw60, "timing@sdc_fhd_60");
-                injectSwitchAndWakeAd296(nd60, restoreBlob);
+                injectSwitchAndWakeAd296(nd60, restoreBlob, true);
                 setProp(nd60, "menghua-ad296-oc", AD296_MARK_VAL.clone());
                 outChildren.add(nd60);
                 r.updated++;
@@ -1591,7 +1707,7 @@ public final class DtboTool {
         if (want90) {
             if (raw90 != null) {
                 Node nd90 = cloneCleanSdcNode(raw90, "timing@sdc_fhd_90");
-                injectSwitchAndWakeAd296(nd90, restoreBlob);
+                injectSwitchAndWakeAd296(nd90, restoreBlob, true);
                 setProp(nd90, "menghua-ad296-oc", AD296_MARK_VAL.clone());
                 outChildren.add(nd90);
                 r.updated++;
@@ -1626,7 +1742,8 @@ public final class DtboTool {
             System.arraycopy(onProp.data, tailOff, tail, 0, tail.length);
             setProp(nd, "qcom,mdss-dsi-on-command", concatBytes(concatBytes(body, ad296Blob), tail));
 
-            injectSwitchAndWakeAd296(nd, ad296Blob);
+            prependLpStockRestoreBatched(nd, restoreBlob);
+            injectSwitchAndWakeAd296(nd, ad296Blob, false);
             zeroAllAdfrMinFpsCmds(nd);
             setProp(nd, "menghua-ad296-oc", AD296_MARK_VAL.clone());
             outChildren.add(nd);

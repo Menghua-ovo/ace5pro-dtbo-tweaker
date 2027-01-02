@@ -4,7 +4,7 @@
 
 ## 项目一句话
 
-**萤律 DTBO（Menghua-ovo Ace 5 Pro DTBO Tweaker v2.0.0）**：一加 Ace 5 Pro（`PKR110` / ColorOS 15–17）的离线 DTBO 硬件破限工具，与主力模块 **梦华萤律（`Menghua-ovo/menghua-tempo`）** 双向协同。
+**萤律 DTBO（Menghua-ovo Ace 5 Pro DTBO Tweaker v2.0.1）**：一加 Ace 5 Pro（`PKR110` / ColorOS 15–17）的离线 DTBO 硬件破限工具，与主力模块 **梦华萤律（`Menghua-ovo/menghua-tempo`）** 双向协同。
 提供双模式刷新率超频（标准模式 30–144/200 Hz ADFR 补齐 + 超限 AD296 模式最高 218/223 Hz 真物理高刷与 SM8750 D-PHY v4 实时计算）、5A PPS / 公版 7A UFCS / SuperVOOC 阶梯修改、OTA 系统包（`payload.bin` / Zip64 `.zip`）提取、免禁 AVB 的 `vbmeta` 重摆位，以及轻漫画原稿墨线 × 暗夜负片双态 UI。
 
 ## 硬约束（红线，不要破）
