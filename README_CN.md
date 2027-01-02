@@ -30,7 +30,7 @@
 
 <!-- 第三排：社区交流 -->
 <p>
-  <a href="https://qm.qq.com/q/8QIkbbEARG"><img height="20" src="https://img.shields.io/badge/Project%20MHT%20QQ%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：Project MHT（1139289736）" /></a>
+  <a href="https://qm.qq.com/q/8QIkbbEARG"><img height="20" src="https://img.shields.io/badge/%E6%A2%A6%E5%8D%8E%E8%90%A4%E5%BE%8B%C2%B7%E7%8E%A9%E6%9C%BA%E4%BA%A4%E6%B5%81%E7%BE%A4-1139289736-12B7F5?style=flat-square&logo=qq&logoColor=white" alt="QQ 群：梦华萤律 · 玩机开源交流群（1139289736）" /></a>
 </p>
 
 <!-- 页内快速导航 -->
@@ -632,7 +632,7 @@ powershell -File build.ps1 -InitKeystore
 ## 反馈与交流
 
 - **提 Issue**：请附带机型与 ColorOS 版本、所用 APK 版本、DTBO 改动项（充电策略 / 刷新率档位），以及应用内「⑥ 运行日志」里的报错信息。
-- **开源交流群**：QQ 群 [**Project MHT**](https://qm.qq.com/q/8QIkbbEARG)（群号 `1139289736`），欢迎反馈问题、交流使用经验。
+- **开源玩机交流群**：QQ 群 [**梦华萤律 · 玩机开源交流群（Project MHT）**](https://qm.qq.com/q/8QIkbbEARG)（群号 `1139289736`）— 梦华个人多项目综合交流群，群文件已按机型独立分区（含梦华萤律 / 欧加系、小新平板 Pro GT `TB710FU` 等），欢迎反馈问题、交流使用经验。
 
 ## 免责声明
 
